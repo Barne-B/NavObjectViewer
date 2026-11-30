@@ -221,6 +221,9 @@ public sealed class ProjectMergerTests : IDisposable
         return ws;
     }
 
+    /// <summary>Treat all three exports as complete database exports (a missing object was deleted).</summary>
+    private static void Complete(MergeProject p) => p.Sources.ForEach(src => src.Complete = true);
+
     private static string Text(ObjectMerge om) => Encodings.Nav.GetString(om.Result!);
 
     [Fact]
@@ -312,7 +315,7 @@ public sealed class ProjectMergerTests : IDisposable
         string a = Codeunit(1, "EXIT;") + Codeunit(2, "ADDON;") + Codeunit(3, "EXIT;") + Codeunit(5, "SAME;") + Codeunit(6175300, "NEW;");
         string b = Codeunit(1, "EXIT;") + Codeunit(2, "EXIT;") + Codeunit(3, "CUST;") + Codeunit(4, "EXIT;") + Codeunit(5, "SAME;");
 
-        MergeRun run = ProjectMerger.Run(Project(@base, a, b));
+        MergeRun run = ProjectMerger.Run(Project(@base, a, b, Complete));
 
         Assert.Equal(MergeOutcome.Identical, run.Find(NavObjectType.Codeunit, 1)!.Outcome);    // nobody changed it
         Assert.Equal(MergeOutcome.FromOther, run.Find(NavObjectType.Codeunit, 2)!.Outcome);    // add-on only
@@ -329,8 +332,8 @@ public sealed class ProjectMergerTests : IDisposable
     [Fact]
     public void Object_id_collision_renumbers_the_other_object_and_its_references()
     {
-        string a = Codeunit(50010, "ADDON;") + Codeunit(50011, "Mgt@1000 : Codeunit 50010; CODEUNIT.RUN(50010);");
-        string b = Codeunit(50010, "CUSTOMER;");
+        string a = Codeunit(50010, "ADDON;", "ABC1.00") + Codeunit(50011, "Mgt@1000 : Codeunit 50010; CODEUNIT.RUN(50010);", "ABC1.00");
+        string b = Codeunit(50010, "CUSTOMER;", "CUST1.00");
 
         MergeRun run = ProjectMerger.Run(Project(string.Empty, a, b));
         ObjectMerge om = run.Find(NavObjectType.Codeunit, 50010)!;
@@ -356,7 +359,7 @@ public sealed class ProjectMergerTests : IDisposable
         string a = Codeunit(7, "ADDON;", "NAVW19.00.00.45480,CDO5.00") + Codeunit(8, "X;", "NAVW19.00.00.45480");
         string b = Codeunit(8, "X;", "NAVW19.00.00.48466");
 
-        MergeRun run = ProjectMerger.Run(Project(@base, a, b));
+        MergeRun run = ProjectMerger.Run(Project(@base, a, b, Complete));
         ObjectMerge om = run.Find(NavObjectType.Codeunit, 7)!;
         Assert.Equal(MergeOutcome.Conflict, om.Outcome);
         Assert.Equal(ConflictKind.ModifyDelete, Assert.Single(om.Conflicts).Kind);
@@ -401,6 +404,118 @@ public sealed class ProjectMergerTests : IDisposable
         string text = Text(page);
         Assert.True(text.IndexOf("#02 customer entry", StringComparison.Ordinal) < text.IndexOf("CDO5.00 add-on entry", StringComparison.Ordinal));
         Assert.Contains("#01 base", text);
+    }
+
+    [Fact]
+    public void Partial_exports_treat_missing_objects_as_not_exported_and_ask_for_exports()
+    {
+        // Base: standard objects 1-3. Add-on (partial) delivers only what it changed.
+        // Customer (partial) exported only its modified objects.
+        string @base = Codeunit(1, "EXIT;") + Codeunit(2, "EXIT;") + Codeunit(3, "EXIT;");
+        string a = Codeunit(2, "ADDON;", "NAVW19.00,CDO5.00") + Codeunit(3, "ADDON;", "NAVW19.00,CDO5.00")
+                   + Codeunit(80, "ADDON;", "NAVW19.00,CDO5.00") + Codeunit(6175300, "NEW;", "CDO5.00");
+        string b = Codeunit(1, "CUST;") + Codeunit(3, "CUST;");
+
+        MergeRun run = ProjectMerger.Run(Project(@base, a, b));
+
+        // Customer changed 1, add-on did not deliver it: unchanged for the add-on, customer's version stays.
+        Assert.Equal(MergeOutcome.FromTarget, run.Find(NavObjectType.Codeunit, 1)!.Outcome);
+        // Add-on changed 2, customer did not export it: the customer's version is unknown.
+        ObjectMerge two = run.Find(NavObjectType.Codeunit, 2)!;
+        Assert.Equal(MergeOutcome.NeedsExport, two.Outcome);
+        Assert.Equal(SourceRole.B, Assert.Single(two.Needs).Role);
+        // Both changed 3: normal merge.
+        Assert.Equal(MergeOutcome.Conflict, run.Find(NavObjectType.Codeunit, 3)!.Outcome);
+        // Add-on changed standard codeunit 80 that neither base nor customer export contains.
+        ObjectMerge eighty = run.Find(NavObjectType.Codeunit, 80)!;
+        Assert.Equal(MergeOutcome.NeedsExport, eighty.Outcome);
+        Assert.Equal([SourceRole.Base, SourceRole.B], eighty.Needs.Select(n => n.Role));
+        // A genuinely new add-on object is inserted.
+        Assert.Equal(MergeOutcome.Inserted, run.Find(NavObjectType.Codeunit, 6175300)!.Outcome);
+        Assert.Equal(3, run.Needs.Count());
+    }
+
+    [Fact]
+    public void Supplementary_exports_are_added_to_a_role_and_resolve_the_need()
+    {
+        Workspace ws = Project(
+            Codeunit(2, "EXIT;"),
+            Codeunit(2, "ADDON;", "NAVW19.00,CDO5.00"),
+            Codeunit(9, "OTHER;"));
+        Assert.Equal(MergeOutcome.NeedsExport, ProjectMerger.Run(ws).Find(NavObjectType.Codeunit, 2)!.Outcome);
+
+        // The user exports codeunit 2 from the customer database and adds the file.
+        string extra = Path.Combine(_dir, "b-extra.txt");
+        File.WriteAllBytes(extra, Encodings.Nav.GetBytes(Codeunit(2, "EXIT;")));
+        ws.AddExport(SourceRole.B, extra);
+
+        Assert.Equal(MergeOutcome.FromOther, ProjectMerger.Run(ws).Find(NavObjectType.Codeunit, 2)!.Outcome);
+        MergeProject reloaded = MergeProject.Load(ws.Project!.FilePath!);
+        Assert.Contains(extra, reloaded.Source(SourceRole.B)!.AdditionalPaths);
+    }
+
+    [Fact]
+    public void Export_request_lists_filters_per_source_and_type()
+    {
+        string a = Codeunit(80, "A;", "NAVW19.00,CDO5.00") + Codeunit(81, "A;", "NAVW19.00,CDO5.00") + Codeunit(82, "A;", "NAVW19.00,CDO5.00")
+                   + Codeunit(90, "A;", "NAVW19.00,CDO5.00");
+        MergeRun run = ProjectMerger.Run(Project(Codeunit(1, "EXIT;"), a, Codeunit(1, "EXIT;"), p =>
+        {
+            p.Sources.First(x => x.Role == SourceRole.B).Label = "Customer DB";
+            p.FinSql = new FinSqlTarget { Server = "SQL01", Database = "CUST" };
+        }));
+
+        List<ExportRequest> requests = ExportRequests.Build(run);
+        ExportRequest customer = requests.Single(r => r.Role == SourceRole.B);
+        Assert.Equal("80..82|90", customer.Filters[NavObjectType.Codeunit]);
+        string text = ExportRequests.Format(run, requests);
+        Assert.Contains("Customer DB", text);
+        Assert.Contains("Codeunit", text);
+        Assert.Contains("80..82|90", text);
+        Assert.Contains("filter=\"Type=Codeunit;ID=80..82|90\"", text);
+        Assert.Equal("1|3..5|7", ExportRequests.Compress([7, 1, 3, 4, 5]));
+    }
+
+    [Fact]
+    public void Import_check_reports_blockers_and_gives_import_steps()
+    {
+        string a = Codeunit(2, "ADDON;", "NAVW19.00,CDO5.00") + Codeunit(3, "A3;") + Codeunit(6175300, "Mgt@1000 : Codeunit 6175399;", "CDO5.00");
+        string b = Codeunit(3, "B3;") + Codeunit(5, "EXIT;");
+        MergeRun run = ProjectMerger.Run(Project(Codeunit(2, "EXIT;") + Codeunit(3, "EXIT;"), a, b));
+
+        ImportCheckResult check = ImportCheck.Run(run);
+        Assert.True(check.HasErrors);
+        Assert.Contains(check.Items, i => i.Severity == CheckSeverity.Error && i.Message.StartsWith("Open conflict"));
+        Assert.Contains(check.Items, i => i.Severity == CheckSeverity.Error && i.Message.StartsWith("Needs an export from B"));
+        Assert.Contains(check.Items, i => i.Severity == CheckSeverity.Info && i.Object == "Codeunit 6175399");
+        Assert.Contains("Codeunit  ID filter: 6175300", check.Instructions); // conflict keeps the target version: not changed
+    }
+
+    [Theory]
+    [InlineData("BEGIN\r\n  IF x THEN BEGIN\r\n    y;\r\n  END;\r\nEND;", 0)]
+    [InlineData("BEGIN\r\n  CASE x OF\r\n    1: y;\r\n  END;\r\nEND;", 0)]
+    [InlineData("BEGIN\r\n  MESSAGE('END of BEGIN'); // END\r\n  { END END }\r\nEND;", 0)]
+    [InlineData("BEGIN\r\n  MESSAGE('Don''t END');\r\nEND;", 0)]
+    [InlineData("BEGIN\r\n  IF x THEN BEGIN\r\n    y;\r\nEND;", 1)]
+    [InlineData("BEGIN\r\n  \"Begin Date\" := 0D;\r\nEND;\r\nEND;", -1)]
+    public void Block_balance_ignores_strings_comments_and_quoted_names(string code, int expected)
+        => Assert.Equal(expected, ImportCheck.BlockBalance(code));
+
+    [Fact]
+    public void Mcp_export_tools_ask_for_missing_objects_and_accept_the_file()
+    {
+        Workspace ws = Project(Codeunit(2, "EXIT;"), Codeunit(2, "ADDON;", "NAVW19.00,CDO5.00"), Codeunit(9, "X;"));
+        var tools = new NavObjectViewer.Mcp.NavTools(ws);
+
+        Assert.Contains("Exports needed: 1", tools.MergeProjectTool());
+        string request = tools.GetExportRequests();
+        Assert.Contains("Codeunit  ID filter: 2", request);
+        Assert.Contains("changed by A, not in the export of B", request);
+
+        string extra = Path.Combine(_dir, "cu2.txt");
+        File.WriteAllBytes(extra, Encodings.Nav.GetBytes(Codeunit(2, "EXIT;")));
+        Assert.Contains("No more exports needed.", tools.AddExport("b", extra));
+        Assert.Contains("Pre-import check passed.", tools.CheckImport());
     }
 
     [Fact]

@@ -21,7 +21,12 @@ public static class McpServerHost
         get_object_text with a part key chain. Avoid reading whole objects; reports carry large layout data.
         In a merge project, 'base' is the common ancestor (standard NAV), 'a' and 'b' are the two modified
         versions (e.g. add-on and customer database); the project goal says which side is merged into which.
-        All tools are read-only.
+        Exports are often partial and customer systems are usually reachable only by remote desktop:
+        never guess the content of an object that is not in the sources. When the merge reports objects
+        that need an export, call get_export_requests and ask the user to export exactly those objects
+        (it gives the Object Designer filters), wait for the file path, then call add_export.
+        There is usually no database to compile against: use check_import before handing a result over.
+        All tools are read-only except add_export, which only adds a file to the project.
         """;
 
     public static bool IsRequested(string[] args) => args.Any(a => a.Equals(Flag, StringComparison.OrdinalIgnoreCase));

@@ -27,7 +27,13 @@ public enum MergeOutcome
 
     /// <summary>At least one conflict needs a decision.</summary>
     Conflict,
+
+    /// <summary>Cannot be merged safely until a missing object is exported (see <see cref="ObjectMerge.Needs"/>).</summary>
+    NeedsExport,
 }
+
+/// <summary>An object that has to be exported from one source before the merge can decide.</summary>
+public sealed record ExportNeed(Projects.SourceRole Role, NavObjectType Type, int Id, string Name, string Reason);
 
 public enum ConflictKind
 {
@@ -124,6 +130,9 @@ public sealed class ObjectMerge
 
     /// <summary>Notes such as renumbering or Version List changes.</summary>
     public List<string> Notes { get; } = [];
+
+    /// <summary>Exports the merge needs to decide this object (partial exports).</summary>
+    public List<ExportNeed> Needs { get; } = [];
 
     /// <summary>Set when this object was created by renumbering another object ("Table 50010").</summary>
     public string? RenumberedFrom { get; init; }

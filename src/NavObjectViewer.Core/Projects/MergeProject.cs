@@ -35,6 +35,18 @@ public sealed class ProjectSource
 
     /// <summary>Export file or folder; relative paths are resolved against the project file.</summary>
     public string Path { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Supplementary exports for this role (e.g. objects requested later). Objects in a later
+    /// file replace the same object from earlier files.
+    /// </summary>
+    public List<string> AdditionalPaths { get; set; } = [];
+
+    /// <summary>
+    /// True when the export contains every object of that database, so a missing object means
+    /// "deleted". False (default) for partial exports: a missing object means "not exported".
+    /// </summary>
+    public bool Complete { get; set; }
 }
 
 public sealed class ProjectRules
@@ -114,11 +126,17 @@ public sealed class MergeProject
     public ProjectSource? Source(SourceRole role) => Sources.FirstOrDefault(s => s.Role == role);
 
     /// <summary>Absolute path of a source, resolving relative paths against the project file.</summary>
-    public string ResolvePath(ProjectSource source)
+    public string ResolvePath(ProjectSource source) => Resolve(source.Path);
+
+    /// <summary>All files of a source: the main export followed by its supplementary exports.</summary>
+    public IEnumerable<string> ResolvePaths(ProjectSource source)
+        => new[] { source.Path }.Concat(source.AdditionalPaths).Where(p => p.Length > 0).Select(Resolve);
+
+    private string Resolve(string path)
     {
-        if (System.IO.Path.IsPathRooted(source.Path) || FilePath is null)
-            return System.IO.Path.GetFullPath(source.Path);
-        return System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FilePath)!, source.Path));
+        if (System.IO.Path.IsPathRooted(path) || FilePath is null)
+            return System.IO.Path.GetFullPath(path);
+        return System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FilePath)!, path));
     }
 
     public static MergeProject Load(string path)

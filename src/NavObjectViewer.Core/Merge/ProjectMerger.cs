@@ -29,6 +29,12 @@ public sealed class MergeRun
     public List<ObjectMerge> Objects { get; } = [];
     public List<string> Warnings { get; } = [];
 
+    public SourceRole TargetRole => Project.Direction == MergeDirection.AIntoB ? SourceRole.B : SourceRole.A;
+    public SourceRole OtherRole => Project.Direction == MergeDirection.AIntoB ? SourceRole.A : SourceRole.B;
+
+    /// <summary>Everything that still has to be exported, over all objects.</summary>
+    public IEnumerable<ExportNeed> Needs => Objects.SelectMany(o => o.Needs);
+
     public IEnumerable<MergeConflict> Conflicts => Objects.SelectMany(o => o.Conflicts);
     public int OpenConflicts => Conflicts.Count(c => !c.IsResolved);
 
@@ -88,7 +94,8 @@ public static class ProjectMerger
                 Target = run.Target.Find(type, id),
                 Other = run.Other.Find(type, id),
             };
-            MergeObject(run, om, hash => decisions.TryGetValue(hash, out MergeDecision? d) ? ToResolution(d) : null);
+            if (!MergeObject(run, om, hash => decisions.TryGetValue(hash, out MergeDecision? d) ? ToResolution(d) : null))
+                continue; // not involved: only in partial exports nobody changed
             run.Objects.Add(om);
             if (i % 50 == 0)
                 progress?.Report((double)i / keys.Count);
@@ -109,6 +116,7 @@ public static class ProjectMerger
         om.Conflicts.Clear();
         om.MergedParts.Clear();
         om.Notes.Clear();
+        om.Needs.Clear();
         MergeObject(run, om, h => current.GetValueOrDefault(h));
         ApplyObjectRenumbers(run);
     }
@@ -210,14 +218,29 @@ public static class ProjectMerger
             ? new ConflictResolution(kind, kind == Resolution.Manual ? d.ResolvedText : null)
             : null;
 
-    private static void MergeObject(MergeRun run, ObjectMerge om, Func<string, ConflictResolution?> resolve)
+    /// <returns>False when the object is not involved (only in partial exports, changed by nobody).</returns>
+    private static bool MergeObject(MergeRun run, ObjectMerge om, Func<string, ConflictResolution?> resolve)
     {
         NavObject? b = om.Base, t = om.Target, o = om.Other;
+        bool baseComplete = run.Base?.Complete ?? false;
+        bool targetComplete = run.Target.Complete;
+        bool otherComplete = run.Other.Complete;
+        string targetName = run.TargetSide, otherName = run.OtherSide;
+
+        // In a partial export a missing object was simply not exported: for the side that did
+        // not deliver it, it counts as unchanged (equal to the base).
+        if (o is null && b is not null && t is not null && !otherComplete)
+            o = b;
 
         if (t is null && o is null)
         {
-            Set(om, MergeOutcome.Deleted, null);
-            return;
+            if (!targetComplete && !otherComplete)
+                return false;
+            if (targetComplete)
+                Set(om, MergeOutcome.Deleted, null);
+            else
+                Need(om, run.TargetRole, $"deleted in {otherName}; the export of {targetName} does not show whether {targetName} changed it");
+            return true;
         }
 
         if (b is null)
@@ -225,15 +248,36 @@ public static class ProjectMerger
             if (o is null)
                 Set(om, MergeOutcome.FromTarget, Raw(run.Target, t!));
             else if (t is null)
-                Set(om, MergeOutcome.Inserted, Raw(run.Other, o));
+            {
+                // A modified standard object from the other side is not new: the merge needs
+                // the base and the target's version of it.
+                bool standard = StandardToken(o.VersionList) is not null;
+                if (standard && (!baseComplete || !targetComplete))
+                {
+                    if (!baseComplete)
+                        Need(om, SourceRole.Base, $"standard object changed by {otherName}, missing in the base export");
+                    if (!targetComplete)
+                        Need(om, run.TargetRole, $"standard object changed by {otherName}, missing in the export of {targetName}");
+                }
+                else
+                    Set(om, MergeOutcome.Inserted, Raw(run.Other, o));
+            }
             else if (Equal(t, o))
                 Set(om, MergeOutcome.Identical, Raw(run.Target, t));
+            else if (!baseComplete && StandardToken(t.VersionList) is not null && StandardToken(o.VersionList) is not null)
+                Need(om, SourceRole.Base, "both sides changed this standard object; the base export does not contain it");
             else
                 ObjectConflict(run, om, ConflictKind.ObjectIdCollision, resolve, defaultResult: Raw(run.Target, t));
         }
         else if (t is null)
         {
-            if (Equal(b, o!))
+            if (!targetComplete)
+            {
+                if (Equal(b, o!))
+                    return false; // nobody changed it
+                Need(om, run.TargetRole, $"changed by {otherName}, not in the export of {targetName}");
+            }
+            else if (Equal(b, o!))
                 Set(om, MergeOutcome.Deleted, null);
             else
                 ObjectConflict(run, om, ConflictKind.ModifyDelete, resolve, defaultResult: null);
@@ -277,6 +321,13 @@ public static class ProjectMerger
         }
 
         FinishVersionList(run, om);
+        return true;
+    }
+
+    private static void Need(ObjectMerge om, SourceRole role, string reason)
+    {
+        om.Needs.Add(new ExportNeed(role, om.Type, om.Id, om.Name, reason));
+        Set(om, MergeOutcome.NeedsExport, null);
     }
 
     private static void ObjectConflict(MergeRun run, ObjectMerge om, ConflictKind kind, Func<string, ConflictResolution?> resolve, byte[]? defaultResult)

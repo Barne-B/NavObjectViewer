@@ -7,6 +7,7 @@ using NavObjectViewer.Core.Merge;
 using NavObjectViewer.Core.Model;
 using NavObjectViewer.Core.Models;
 using NavObjectViewer.Core.Projects;
+using SourceRole = NavObjectViewer.Core.Projects.SourceRole;
 using NavObjectViewer.Core.Services;
 
 namespace NavObjectViewer.Mcp;
@@ -302,6 +303,37 @@ public sealed class NavTools(Workspace workspace)
         }
         return sb.ToString();
     }
+
+    [McpServerTool(Name = "get_export_requests", ReadOnly = true, Idempotent = true)]
+    [Description("Objects the merge cannot decide because a partial export lacks them, grouped by source, with Object Designer ID filters and finsql lines. Ask the user to export exactly these objects from the named database (they usually work over remote desktop) and give you the file path; then call add_export.")]
+    public string GetExportRequests()
+    {
+        MergeRun run = LastMerge();
+        return ExportRequests.Format(run, ExportRequests.Build(run));
+    }
+
+    [McpServerTool(Name = "add_export", ReadOnly = false, Destructive = false, Idempotent = true)]
+    [Description("Add an export file the user provided to a source of the open merge project (base, a or b). Saves the project file (no object code is changed), reloads the source and reruns the merge. Returns the new merge summary.")]
+    public string AddExport(
+        [Description("Source role: base, a or b.")] string role,
+        [Description("Absolute path of the .txt export the user created.")] string path)
+    {
+        if (workspace.Project is null)
+            throw new McpException("No merge project is open. Use open_merge_project first.");
+        if (!Enum.TryParse(role, true, out SourceRole r))
+            throw new McpException($"Unknown role '{role}'. Use base, a or b.");
+        ExportSource s = Guard(() => workspace.AddExport(r, path));
+        MergeRun run = Guard(() => ProjectMerger.Run(workspace));
+        workspace.LastMerge = run;
+        int open = run.Needs.Count();
+        return $"Added {path} to {r} ({s.Objects.Count:N0} objects from {s.Paths.Count} file(s)).\n" + MergeOutput.Summary(run)
+               + (open > 0 ? $"Still needed: {open} object(s) — call get_export_requests." : "No more exports needed.");
+    }
+
+    [McpServerTool(Name = "check_import", ReadOnly = true, Idempotent = true)]
+    [Description("Pre-import check of the last merge result (there is usually no database to compile against): open conflicts, missing exports, parse errors, unbalanced BEGIN/END, duplicate objects, references to objects in no export, plus import and compile steps with ID filters for exactly the changed objects.")]
+    public string CheckImport()
+        => ImportCheck.Format(ImportCheck.Run(LastMerge()));
 
     private MergeRun LastMerge() => workspace.LastMerge ?? throw new McpException("No merge has run yet. Call merge_project first.");
 

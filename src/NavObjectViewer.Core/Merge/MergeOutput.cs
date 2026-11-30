@@ -89,6 +89,9 @@ public static class MergeOutput
             sb.AppendLine($"  {outcome,-11} {count:N0}");
         sb.AppendLine($"  Conflicts   {run.Conflicts.Count():N0} ({run.OpenConflicts:N0} open)");
         sb.AppendLine($"  Auto-merge rate (objects changed on both sides): {run.AutoMergeRate:P0}");
+        int needs = run.Needs.Count();
+        if (needs > 0)
+            sb.AppendLine($"  Exports needed: {needs} object(s) — see the export request.");
         foreach (string w in run.Warnings)
             sb.AppendLine($"  ⚠ {w}");
         return sb.ToString();
@@ -127,6 +130,13 @@ public static class MergeOutput
 
         foreach (string w in run.Warnings)
             sb.Append($"<div class='card warn'>⚠ {H(w)}</div>");
+
+        List<ExportRequest> requests = ExportRequests.Build(run);
+        if (requests.Count > 0)
+            sb.Append($"<h2>Exports needed</h2><div class='card warn'><pre>{H(ExportRequests.Format(run, requests))}</pre></div>");
+
+        ImportCheckResult check = ImportCheck.Run(run);
+        sb.Append($"<h2>Pre-import check</h2><div class=card><pre>{H(ImportCheck.Format(check))}</pre></div>");
 
         var conflicted = run.Objects.Where(o => o.Conflicts.Count > 0).ToList();
         sb.Append($"<h2>Conflicts ({run.Conflicts.Count():N0})</h2>");

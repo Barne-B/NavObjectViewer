@@ -10,15 +10,22 @@ public sealed class ExportSource
 {
     private readonly Dictionary<(NavObjectType, int), NavObject> _byKey = [];
 
-    private ExportSource(string alias, string path, bool isFolder, List<NavObject> objects)
+    private ExportSource(string alias, string path, bool isFolder, List<NavObject> objects, IReadOnlyList<string>? paths = null)
     {
         Alias = alias;
         Path = path;
         IsFolder = isFolder;
         Objects = objects;
+        Paths = paths ?? [path];
         foreach (NavObject o in objects)
             _byKey.TryAdd((o.Type, o.Id), o);
     }
+
+    /// <summary>All files this source was built from (main export first).</summary>
+    public IReadOnlyList<string> Paths { get; }
+
+    /// <summary>True when the export contains the whole database (a missing object was deleted).</summary>
+    public bool Complete { get; init; }
 
     public string Alias { get; }
     public string Path { get; }
@@ -48,6 +55,29 @@ public sealed class ExportSource
             IndexCache.Save(full, objects);
         }
         return new ExportSource(alias, full, false, objects);
+    }
+
+    /// <summary>
+    /// Combine several exports into one source; an object in a later file replaces the same
+    /// object from earlier files (supplementary exports are newer).
+    /// </summary>
+    public static ExportSource LoadMany(string alias, IReadOnlyList<string> paths, bool complete,
+        IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        if (paths.Count == 0)
+            throw new ArgumentException("A source needs at least one export.", nameof(paths));
+
+        var merged = new Dictionary<(NavObjectType, int), NavObject>();
+        foreach (string p in paths)
+            foreach (NavObject o in Load(alias, p, progress, ct).Objects)
+                merged[(o.Type, o.Id)] = o;
+
+        var objects = merged.Values.OrderBy(o => o.Type).ThenBy(o => o.Id).ToList();
+        string main = System.IO.Path.GetFullPath(paths[0]);
+        return new ExportSource(alias, main, Directory.Exists(main), objects, paths.Select(System.IO.Path.GetFullPath).ToList())
+        {
+            Complete = complete,
+        };
     }
 
     public override string ToString() => $"{Alias}: {Path} ({Objects.Count} objects)";
@@ -86,13 +116,47 @@ public sealed class Workspace
         foreach (ProjectSource s in project.Sources)
         {
             ct.ThrowIfCancellationRequested();
-            string resolved = project.ResolvePath(s);
-            _sources[AliasOf(s.Role)] = ExportSource.Load(AliasOf(s.Role), resolved, progress, ct);
+            LoadRole(project, s, progress, ct);
         }
         Project = project;
         LastMerge = null;
         Changed?.Invoke();
         return project;
+    }
+
+    /// <summary>
+    /// Add a supplementary export to a role of the open project (e.g. objects the merge asked
+    /// for), save the project and reload that role.
+    /// </summary>
+    public ExportSource AddExport(SourceRole role, string path, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        MergeProject project = Project ?? throw new InvalidOperationException("Open a merge project first.");
+        string full = System.IO.Path.GetFullPath(path);
+        if (!File.Exists(full) && !Directory.Exists(full))
+            throw new FileNotFoundException($"Export '{full}' does not exist.", full);
+
+        ProjectSource? source = project.Source(role);
+        if (source is null)
+        {
+            source = new ProjectSource { Role = role, Label = System.IO.Path.GetFileNameWithoutExtension(full), Path = full };
+            project.Sources.Add(source);
+        }
+        else if (!project.ResolvePaths(source).Contains(full, StringComparer.OrdinalIgnoreCase))
+            source.AdditionalPaths.Add(full);
+
+        ExportSource loaded = LoadRole(project, source, progress, ct);
+        if (project.FilePath is not null)
+            project.Save(project.FilePath);
+        LastMerge = null;
+        Changed?.Invoke();
+        return loaded;
+    }
+
+    private ExportSource LoadRole(MergeProject project, ProjectSource s, IProgress<double>? progress, CancellationToken ct)
+    {
+        ExportSource loaded = ExportSource.LoadMany(AliasOf(s.Role), project.ResolvePaths(s).ToList(), s.Complete, progress, ct);
+        _sources[AliasOf(s.Role)] = loaded;
+        return loaded;
     }
 
     public static string AliasOf(SourceRole role) => role.ToString().ToLowerInvariant();
