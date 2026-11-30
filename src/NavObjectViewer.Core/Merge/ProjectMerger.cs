@@ -102,6 +102,8 @@ public static class ProjectMerger
         }
 
         ApplyObjectRenumbers(run);
+        foreach (ObjectMerge om in run.Objects)
+            AttachProposals(run, om);
         AddWarnings(run);
         progress?.Report(1);
         return run;
@@ -119,6 +121,73 @@ public static class ProjectMerger
         om.Needs.Clear();
         MergeObject(run, om, h => current.GetValueOrDefault(h));
         ApplyObjectRenumbers(run);
+        AttachProposals(run, om);
+    }
+
+    /// <summary>Attach stored proposals of the project to the open conflicts of <paramref name="om"/> (checked again).</summary>
+    private static void AttachProposals(MergeRun run, ObjectMerge om)
+    {
+        if (run.Project.Proposals.Count == 0 || om.Conflicts.Count == 0)
+            return;
+        foreach (MergeConflict c in om.Conflicts.Where(c => !c.IsResolved))
+        {
+            ProposalRecord? r = run.Project.Proposals.LastOrDefault(p => p.ConflictHash == c.Hash);
+            if (r is null || !Enum.TryParse(r.Resolution, out Resolution kind))
+                continue;
+            var resolution = new ConflictResolution(kind, r.Text.Length > 0 ? r.Text : null);
+            c.Proposal = new ConflictProposal(c.Hash, resolution, r.Explanation, r.Confidence, r.By, r.At)
+            {
+                Check = ProposalCheck.Run(run, om, c, resolution),
+            };
+        }
+    }
+
+    /// <summary>
+    /// Check a proposal, attach it to the conflict and store it in the project (replacing an
+    /// earlier proposal for the same conflict). Save the project afterwards to keep it.
+    /// </summary>
+    public static ConflictProposal Propose(MergeRun run, ObjectMerge om, MergeConflict conflict, ConflictProposal proposal)
+    {
+        ProposalCheckResult check = ProposalCheck.Run(run, om, conflict, proposal.Resolution);
+        ConflictProposal checkedProposal = proposal with { Check = check };
+        conflict.Proposal = checkedProposal;
+        run.Project.Proposals.RemoveAll(p => p.ConflictHash == conflict.Hash);
+        if (check.IsValid)
+            run.Project.Proposals.Add(new ProposalRecord
+            {
+                Object = conflict.ObjectKey,
+                NodePath = conflict.Path,
+                ConflictHash = conflict.Hash,
+                Resolution = proposal.Resolution.Kind.ToString(),
+                Text = proposal.Resolution.Text ?? string.Empty,
+                Explanation = proposal.Explanation,
+                Confidence = proposal.Confidence,
+                By = proposal.By,
+                At = proposal.At,
+            });
+        return checkedProposal;
+    }
+
+    /// <summary>Drop the proposal of a conflict (rejected, or accepted and turned into a decision).</summary>
+    public static void DropProposal(MergeRun run, MergeConflict conflict)
+    {
+        conflict.Proposal = null;
+        run.Project.Proposals.RemoveAll(p => p.ConflictHash == conflict.Hash);
+    }
+
+    /// <summary>
+    /// Merge <paramref name="om"/> into a copy as if <paramref name="proposal"/> had been chosen for
+    /// one conflict; the run and the object stay untouched.
+    /// </summary>
+    public static ObjectMerge Preview(MergeRun run, ObjectMerge om, string conflictHash, ConflictResolution proposal)
+    {
+        Dictionary<string, ConflictResolution> resolutions = om.Conflicts
+            .Where(c => c.Resolution is not null)
+            .ToDictionary(c => c.Hash, c => c.Resolution!);
+        resolutions[conflictHash] = proposal;
+        var copy = new ObjectMerge { Type = om.Type, Id = om.Id, Base = om.Base, Target = om.Target, Other = om.Other };
+        MergeObject(run, copy, h => resolutions.GetValueOrDefault(h));
+        return copy;
     }
 
     /// <summary>

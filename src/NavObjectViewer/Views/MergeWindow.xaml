@@ -144,6 +144,13 @@
                             <TextBlock Text="Report" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <ToggleButton AutomationProperties.Name="AI assistant" Style="{StaticResource FilterChip}" IsChecked="{Binding IsChatOpen}"
+                                  Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Chat with the AI about this merge (Ctrl+I)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="✦" Foreground="{DynamicResource DiffChanged}" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBlock Text="AI" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
                     <CheckBox Content="Changed only" IsChecked="{Binding ExportChangedOnly}" VerticalAlignment="Center" Margin="14,0,10,0"
                               ToolTip="Export only what has to be imported into the target database" />
                     <Button AutomationProperties.Name="Export result" Style="{StaticResource PrimaryButton}" Command="{Binding ExportCommand}" Padding="16,8">
@@ -195,9 +202,10 @@
         <!-- ============ Content ============ -->
         <Grid Grid.Row="2" Margin="14,12,14,10">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.85*" MinWidth="400" />
+                <ColumnDefinition Width="0.85*" MinWidth="460" />
                 <ColumnDefinition Width="14" />
                 <ColumnDefinition Width="1.75*" MinWidth="560" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <!-- objects -->
@@ -238,7 +246,7 @@
                     <DataGrid Grid.Row="2" x:Name="ObjectsGrid" ItemsSource="{Binding RowsView}" SelectedItem="{Binding SelectedRow}"
                               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="TYPE" Width="110" SortMemberPath="TypeName">
+                            <DataGridTemplateColumn Header="TYPE" Width="100" SortMemberPath="TypeName">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" ToolTip="{Binding OutcomeLabel}">
@@ -248,10 +256,10 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="82" ElementStyle="{StaticResource MonoCell}" />
-                            <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="*" MinWidth="140" />
-                            <DataGridTextColumn Header="OUTCOME" Binding="{Binding OutcomeLabel}" Width="116" />
-                            <DataGridTextColumn Header="OPEN" Binding="{Binding ConflictInfo}" Width="76" ElementStyle="{StaticResource MonoCell}" />
+                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="70" ElementStyle="{StaticResource MonoCell}" />
+                            <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="*" MinWidth="100" />
+                            <DataGridTextColumn Header="OUTCOME" Binding="{Binding OutcomeLabel}" Width="104" />
+                            <DataGridTextColumn Header="OPEN" Binding="{Binding ConflictInfo}" Width="64" ElementStyle="{StaticResource MonoCell}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
@@ -320,6 +328,39 @@
 
                     <!-- resolution bar -->
                     <StackPanel Grid.Row="7" Margin="0,10,0,0" Visibility="{Binding IsConflictSelected, Converter={StaticResource BoolToVis}}">
+                        <Border Background="{DynamicResource SurfaceAlt}" BorderBrush="{DynamicResource DiffChanged}" BorderThickness="3,0,0,0"
+                                CornerRadius="8" Padding="12,9" Margin="0,0,0,10"
+                                Visibility="{Binding HasProposal, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="✦ AI PROPOSAL" Style="{StaticResource SectionLabel}" Foreground="{DynamicResource DiffChanged}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ProposalHeader}" Margin="10,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <ScrollViewer MaxHeight="84" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                                    <TextBlock Text="{Binding ProposalExplanation}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                                </ScrollViewer>
+                                <TextBlock Text="{Binding ProposalChecks}" TextWrapping="Wrap" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" Margin="0,6,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsProposalValid}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DiffAdded}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Content="Accept" Style="{StaticResource PrimaryButton}" Command="{Binding AcceptProposalCommand}"
+                                            IsEnabled="{Binding IsProposalValid}" Padding="14,5" Margin="0,0,6,0" ToolTip="Use the proposal as the resolution" />
+                                    <Button Content="Edit first" Command="{Binding EditProposalCommand}" Margin="0,0,6,0" ToolTip="Open the proposed text in the manual editor" />
+                                    <ToggleButton Content="Show result diff" Style="{StaticResource FilterChip}" IsChecked="{Binding ShowProposalDiff}" Margin="0,0,6,0"
+                                                  ToolTip="Lower view: current result → result with the proposal" />
+                                    <Button Content="Reject" Style="{StaticResource GhostButton}" Command="{Binding RejectProposalCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                         <WrapPanel>
                             <TextBlock Text="RESOLVE" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="2,0,10,6" />
                             <Button Command="{Binding TakeTargetCommand}" Margin="0,0,6,6" ToolTip="Keep the target's version (Alt+Left)">
@@ -337,8 +378,14 @@
                                          FontFamily="{StaticResource Font.Mono}" ToolTip="Suggested free number" />
                             </StackPanel>
                             <Button Style="{StaticResource GhostButton}" Content="Reopen" Command="{Binding UnresolveCommand}" Margin="0,0,6,6" />
+                            <Button AutomationProperties.Name="Propose with AI" Command="{Binding ProposeCommand}" Margin="6,0,6,6" ToolTip="Ask the AI for a checked proposal (Ctrl+P)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="✦" Foreground="{DynamicResource DiffChanged}" FontWeight="Bold" />
+                                    <TextBlock Text="Propose" Margin="6,0,0,0" />
+                                </StackPanel>
+                            </Button>
                         </WrapPanel>
-                        <Expander Header="Edit the result by hand" Margin="0,2,0,0" Foreground="{DynamicResource TextSecondary}">
+                        <Expander x:Name="ManualExpander" Header="Edit the result by hand" Margin="0,2,0,0" Foreground="{DynamicResource TextSecondary}">
                             <Grid Margin="0,6,0,0">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="170" />
@@ -360,6 +407,124 @@
                     </StackPanel>
                 </Grid>
             </Border>
+            <!-- AI assistant -->
+            <Border Grid.Column="3" Style="{StaticResource Card}" Padding="0" Width="390" Margin="14,0,0,0"
+                    Visibility="{Binding IsChatOpen, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,10,8,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="✦" Foreground="{DynamicResource DiffChanged}" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Text="Assistant" FontFamily="{StaticResource Font.Display}" FontSize="15" FontWeight="SemiBold" Margin="8,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding AiStatus}" Foreground="{DynamicResource TextMuted}" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button AutomationProperties.Name="Clear chat" Style="{StaticResource GhostButton}" Command="{Binding ClearChatCommand}" Padding="7,4" ToolTip="Start a new conversation">
+                                    <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE74D;" />
+                                </Button>
+                                <Button AutomationProperties.Name="AI settings" Style="{StaticResource GhostButton}" Click="AiSettings_Click" Padding="7,4" ToolTip="Provider, model and API key">
+                                    <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE713;" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="{DynamicResource Sel}" BorderBrush="{DynamicResource Accent}" BorderThickness="3,0,0,0"
+                            CornerRadius="6" Padding="12,9" Margin="12,12,12,0"
+                            Visibility="{Binding AiBlocker, Converter={StaticResource EmptyToVis}, ConverterParameter=invert}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding AiBlocker}" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="Switch on for this project" Style="{StaticResource PrimaryButton}" Command="{Binding EnableAiForProjectCommand}" Padding="12,5" Margin="0,0,6,0"
+                                        Visibility="{Binding AiNeedsOptIn, Converter={StaticResource BoolToVis}}" />
+                                <Button Content="AI settings…" Click="AiSettings_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer x:Name="ChatScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="12,10">
+                        <StackPanel>
+                            <StackPanel Margin="4,8,4,0" Visibility="{Binding ChatItems.Count, Converter={StaticResource CountToVis}}">
+                                <TextBlock Text="Ask about the merge" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <TextBlock Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="20">
+                                    <Run Text="The assistant knows C/AL, the project goal and the merge result, and reads the exports itself. It can store proposals; you accept them." />
+                                    <LineBreak /><LineBreak />
+                                    <Run Text="· Explain what both sides changed in this conflict" Foreground="{DynamicResource TextMuted}" /><LineBreak />
+                                    <Run Text="· Propose resolutions for all conflicts of this object" Foreground="{DynamicResource TextMuted}" /><LineBreak />
+                                    <Run Text="· Which objects still need an export, and why?" Foreground="{DynamicResource TextMuted}" />
+                                </TextBlock>
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding ChatItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="Bubble" CornerRadius="10" Padding="11,8" Margin="0,0,0,8" HorizontalAlignment="Left"
+                                                Background="{DynamicResource SurfaceAlt}" MaxWidth="345">
+                                            <TextBox x:Name="BubbleText" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                                     Background="Transparent" BorderThickness="0" Padding="0" Foreground="{DynamicResource TextPrimary}" />
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="User">
+                                                <Setter TargetName="Bubble" Property="HorizontalAlignment" Value="Right" />
+                                                <Setter TargetName="Bubble" Property="Background" Value="{DynamicResource Sel}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Tool">
+                                                <Setter TargetName="Bubble" Property="Background" Value="Transparent" />
+                                                <Setter TargetName="Bubble" Property="Padding" Value="2,0" />
+                                                <Setter TargetName="Bubble" Property="Margin" Value="0,0,0,6" />
+                                                <Setter TargetName="BubbleText" Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                <Setter TargetName="BubbleText" Property="FontFamily" Value="{StaticResource Font.Mono}" />
+                                                <Setter TargetName="BubbleText" Property="FontSize" Value="11.5" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Error">
+                                                <Setter TargetName="Bubble" Property="Background" Value="Transparent" />
+                                                <Setter TargetName="BubbleText" Property="Foreground" Value="{DynamicResource Danger}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="ChatInputBox" Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                     MinHeight="38" MaxHeight="140" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                     PreviewKeyDown="ChatInput_PreviewKeyDown" AutomationProperties.Name="Message to the assistant"
+                                     ToolTip="Enter sends · Shift+Enter new line" />
+                            <TextBlock Text="Ask about the selected object or conflict…" IsHitTestVisible="False" Margin="12,9,0,0"
+                                       Foreground="{DynamicResource TextMuted}" Visibility="{Binding ChatInput, Converter={StaticResource EmptyToVis}}" />
+                            <Grid Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Bottom">
+                                <Button AutomationProperties.Name="Send" Style="{StaticResource PrimaryButton}" Command="{Binding SendChatCommand}" Padding="12,8"
+                                        Visibility="{Binding IsAiBusy, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                    <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE724;" />
+                                </Button>
+                                <Button AutomationProperties.Name="Stop" Command="{Binding StopAiCommand}" Padding="12,8" ToolTip="Stop"
+                                        Visibility="{Binding IsAiBusy, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE71A;" />
+                                </Button>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
         </Grid>
 
         <!-- ============ Status bar ============ -->
@@ -373,7 +538,7 @@
                 <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis" />
                 <ProgressBar Grid.Column="1" Width="160" Height="4" Maximum="1" Value="{Binding Progress}" Margin="12,0"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
-                <TextBlock Grid.Column="2" Text="F8 next conflict · F7 next difference · Alt+← / Alt+→ take target / other · CP850"
+                <TextBlock Grid.Column="2" Text="F8 next conflict · F7 next difference · Alt+← / Alt+→ take target / other · Ctrl+P propose · Ctrl+I assistant · CP850"
                            Foreground="{DynamicResource TextMuted}" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" />
             </Grid>
         </Border>

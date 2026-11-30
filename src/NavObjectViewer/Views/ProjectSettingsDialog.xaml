@@ -76,6 +76,14 @@
                 <TextBox x:Name="GoalBox" AcceptsReturn="True" TextWrapping="Wrap" Height="70" VerticalContentAlignment="Top" Margin="0,0,0,16"
                          ToolTip="e.g. Merge CDO 7.02 into the customer database. Customer code wins in posting routines; keep all //BRR changes." />
 
+                <CheckBox x:Name="AiEnabledBox" Margin="0,0,0,16"
+                          ToolTip="Conflict texts and the code the AI reads are sent to Anthropic (Claude) or xAI (Grok). Every call is logged locally.">
+                    <TextBlock TextWrapping="Wrap">
+                        <Run Text="Use cloud AI for this project" FontWeight="SemiBold" />
+                        <Run Text=" — conflict texts and code the AI reads are sent to the provider chosen in the AI settings." Foreground="{DynamicResource TextSecondary}" />
+                    </TextBlock>
+                </CheckBox>
+
                 <TextBlock Text="SOURCES" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
                 <ItemsControl x:Name="SourcesList" ItemTemplate="{StaticResource SourceRow}" />
 

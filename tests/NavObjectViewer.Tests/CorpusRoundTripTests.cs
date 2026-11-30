@@ -65,4 +65,34 @@ public class CorpusRoundTripTests(ITestOutputHelper output)
 
         Assert.True(failures.Count == 0, $"{failures.Count} problems:\n" + string.Join('\n', failures.Take(50)));
     }
+
+    /// <summary>Real, compiling code must never trip the proposal check's duplicate-declaration rule.</summary>
+    [Fact]
+    public void Declarations_in_real_code_are_never_reported_as_duplicates()
+    {
+        string? corpus = Environment.GetEnvironmentVariable("NAVOBJ_CORPUS");
+        if (string.IsNullOrWhiteSpace(corpus))
+            return;
+        var files = corpus.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .SelectMany(p => Directory.Exists(p) ? Directory.EnumerateFiles(p, "*.txt", SearchOption.AllDirectories) : [p]).ToList();
+        var hits = new List<string>();
+        int blocks = 0;
+        var indexer = new ObjectIndexer();
+        foreach (string file in files)
+            foreach (NavObject obj in indexer.IndexFile(file))
+            {
+                CalObject parsed = CalParser.Parse(ObjectReader.ReadBytes(obj));
+                foreach (CalNode n in parsed.Root.Descendants().Where(n => n.Kind is CalNodeKind.Procedure or CalNodeKind.Variables))
+                {
+                    blocks++;
+                    List<string> d = NavObjectViewer.Core.Merge.ProposalCheck.Duplicates(parsed.GetText(n));
+                    if (d.Count > 0)
+                        hits.Add($"{Path.GetFileName(file)} | {obj.Type} {obj.Id} {n.Path}: {string.Join(", ", d)}");
+                }
+            }
+        output.WriteLine($"{blocks} declaration blocks, {hits.Count} reported");
+        foreach (string h in hits.Take(40))
+            output.WriteLine(h);
+        Assert.Empty(hits);
+    }
 }

@@ -1,0 +1,60 @@
+<Window x:Class="NavObjectViewer.Views.AiSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI settings" Width="560" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True" ShowInTaskbar="False">
+    <StackPanel Margin="22">
+        <TextBlock Text="AI assistant" FontFamily="{StaticResource Font.Display}" FontSize="17" FontWeight="SemiBold" />
+        <TextBlock Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,16"
+                   Text="Used for the chat and for conflict proposals in projects where cloud AI is switched on. Keys are stored in the Windows Credential Manager, never in project files." />
+
+        <TextBlock Text="PROVIDER" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <RadioButton x:Name="ClaudeRadio" Content="Claude (Anthropic)" GroupName="Provider" Checked="Provider_Changed" Margin="0,0,24,0" />
+            <RadioButton x:Name="GrokRadio" Content="Grok (xAI)" GroupName="Provider" Checked="Provider_Changed" />
+        </StackPanel>
+
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="150" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Model" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                <TextBox x:Name="ModelBox" FontFamily="{StaticResource Font.Mono}" />
+            </StackPanel>
+            <StackPanel x:Name="EffortPanel" Grid.Column="2">
+                <TextBlock Text="Effort" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                <ComboBox x:Name="EffortBox" ToolTip="How thoroughly Claude thinks. High suits merge decisions.">
+                    <ComboBoxItem Content="low" />
+                    <ComboBoxItem Content="medium" />
+                    <ComboBoxItem Content="high" />
+                    <ComboBoxItem Content="xhigh" />
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="API KEY" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <PasswordBox x:Name="KeyBox" FontFamily="{StaticResource Font.Mono}" AutomationProperties.Name="API key" />
+            <Button Grid.Column="1" x:Name="RemoveKeyButton" Content="Remove stored key" Click="RemoveKey_Click" Margin="8,0,0,0" />
+        </Grid>
+        <TextBlock x:Name="KeyState" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+        <TextBlock Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,18">
+            <Run Text="Every call is logged (time, model, purpose, tokens — no code) in " /><Run x:Name="LogPath" FontFamily="{StaticResource Font.Mono}" /><Run Text="." />
+        </TextBlock>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Open log folder" Style="{StaticResource GhostButton}" Click="OpenLog_Click" Margin="0,0,8,0" />
+            <Button Content="Save" Style="{StaticResource PrimaryButton}" Click="Save_Click" IsDefault="True" Padding="18,7" Margin="0,0,8,0" />
+            <Button Content="Cancel" IsCancel="True" Padding="14,7" />
+        </StackPanel>
+    </StackPanel>
+</Window>

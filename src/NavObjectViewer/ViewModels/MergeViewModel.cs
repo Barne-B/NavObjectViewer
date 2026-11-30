@@ -203,6 +203,8 @@ public partial class MergeViewModel : ObservableObject
             TargetLabel = LabelOf(aIntoB ? SourceRole.B : SourceRole.A);
             OtherLabel = LabelOf(aIntoB ? SourceRole.A : SourceRole.B);
             DirectionLabel = $"{OtherLabel}  →  {TargetLabel}";
+            _chat = null;
+            RefreshAiState();
         }
         catch (Exception ex)
         {
@@ -312,6 +314,7 @@ public partial class MergeViewModel : ObservableObject
     {
         IsConflictSelected = item?.Conflict is not null;
         CanRenumber = false;
+        UpdateProposal();
         if (item is null || SelectedRow is null || _run is null)
             return;
 
@@ -349,6 +352,7 @@ public partial class MergeViewModel : ObservableObject
 
         CanRenumber = c.Kind is ConflictKind.BothInserted or ConflictKind.ObjectIdCollision;
         RenumberTo = CanRenumber ? ProjectMerger.SuggestNumber(_run, om, c)?.ToString() ?? string.Empty : string.Empty;
+        UpdateProposal();
     }
 
     // ---- resolutions ------------------------------------------------------------
@@ -392,6 +396,9 @@ public partial class MergeViewModel : ObservableObject
             }
         }
 
+        // The same checks an AI proposal must pass; for a person's choice they only warn.
+        ProposalCheckResult? check = resolution is null ? null : ProposalCheck.Run(_run, SelectedRow.Model, conflict, resolution);
+
         conflict.Resolution = resolution;
         MergeRowViewModel row = SelectedRow;
         int conflictIndex = row.Model.Conflicts.IndexOf(conflict);
@@ -415,6 +422,9 @@ public partial class MergeViewModel : ObservableObject
         // Continue with the next open conflict of this object, else stay on the resolved one.
         SelectedItem = Items.Skip(1).FirstOrDefault(i => i.Conflict is { IsResolved: false })
                        ?? Items.ElementAtOrDefault(conflictIndex + 1) ?? Items.LastOrDefault();
+
+        if (check is { IsValid: false })
+            StatusText = $"Applied, but check it: {check.Errors.First().Message}";
     }
 
     /// <summary>Jump to the next object with an open conflict (F8).</summary>

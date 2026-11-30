@@ -26,7 +26,10 @@ public static class McpServerHost
         that need an export, call get_export_requests and ask the user to export exactly those objects
         (it gives the Object Designer filters), wait for the file path, then call add_export.
         There is usually no database to compile against: use check_import before handing a result over.
-        All tools are read-only except add_export, which only adds a file to the project.
+        For a conflict, read get_merge_conflicts and the surrounding code, then call propose_resolution:
+        the app checks the proposal and the user accepts or rejects it; nothing is applied by you.
+        All tools are read-only except add_export (adds a file to the project) and propose_resolution
+        (stores a checked proposal in the project).
         """;
 
     public static bool IsRequested(string[] args) => args.Any(a => a.Equals(Flag, StringComparison.OrdinalIgnoreCase));

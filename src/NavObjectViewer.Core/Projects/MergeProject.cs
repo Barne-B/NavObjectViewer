@@ -94,6 +94,20 @@ public sealed class MergeDecision
     public DateTime At { get; set; }
 }
 
+/// <summary>A suggested resolution (from an AI) waiting for a person to accept or reject it.</summary>
+public sealed class ProposalRecord
+{
+    public string Object { get; set; } = string.Empty;
+    public string NodePath { get; set; } = string.Empty;
+    public string ConflictHash { get; set; } = string.Empty;
+    public string Resolution { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public string Explanation { get; set; } = string.Empty;
+    public double Confidence { get; set; }
+    public string By { get; set; } = string.Empty;
+    public DateTime At { get; set; }
+}
+
 /// <summary>A merge project file (*.navmerge, JSON): sources with roles, goal, rules and decisions.</summary>
 public sealed class MergeProject
 {
@@ -118,6 +132,12 @@ public sealed class MergeProject
     public ProjectRules Rules { get; set; } = new();
     public FinSqlTarget? FinSql { get; set; }
     public List<MergeDecision> Decisions { get; set; } = [];
+
+    /// <summary>AI proposals not yet accepted or rejected (e.g. written by an MCP client).</summary>
+    public List<ProposalRecord> Proposals { get; set; } = [];
+
+    /// <summary>Cloud AI is used for this project only when this is switched on.</summary>
+    public bool AiEnabled { get; set; }
 
     /// <summary>The project file this project was loaded from or saved to.</summary>
     [JsonIgnore]

@@ -335,6 +335,35 @@ public sealed class NavTools(Workspace workspace)
     public string CheckImport()
         => ImportCheck.Format(ImportCheck.Run(LastMerge()));
 
+    [McpServerTool(Name = "propose_resolution", ReadOnly = false, Destructive = false, Idempotent = true)]
+    [Description("Propose a resolution for one conflict of the last merge. The proposal is checked (the merged object must parse, CP850 must store it, BEGIN/END must balance, it must not name variables, fields, functions or objects that exist in no version) and, if it passes, stored in the project for the user to accept or reject in the app. Nothing is applied. Kinds: TakeTarget, TakeOther, TargetThenOther, OtherThenTarget, Delete, Manual (give the complete merged text of the part, same format as the conflict texts), RenumberOther (give the new number).")]
+    public string ProposeResolution(
+        [Description("Object type, e.g. Codeunit.")] string type,
+        int id,
+        [Description("Conflict number as listed by get_merge_conflicts (1-based).")] int conflict,
+        [Description("TakeTarget, TakeOther, TargetThenOther, OtherThenTarget, Delete, Manual or RenumberOther.")] string resolution,
+        [Description("Why this resolution keeps both sides' intent; shown to the user.")] string explanation,
+        [Description("0..1, how sure you are.")] double confidence,
+        [Description("Manual: the complete merged text of the part. RenumberOther: the new number.")] string? text = null)
+    {
+        MergeRun run = LastMerge();
+        ObjectMerge om = run.Find(ParseType(type), id) ?? throw new McpException($"{type} {id} is not part of the merge.");
+        if (conflict < 1 || conflict > om.Conflicts.Count)
+            throw new McpException($"{om.Key} has {om.Conflicts.Count} conflict(s).");
+        if (!Enum.TryParse(resolution, true, out Resolution kind) || kind == Resolution.Unresolved)
+            throw new McpException($"Unknown resolution '{resolution}'.");
+
+        MergeConflict c = om.Conflicts[conflict - 1];
+        var proposal = new ConflictProposal(c.Hash, new ConflictResolution(kind, text), explanation,
+            Math.Clamp(confidence, 0, 1), "MCP client", DateTime.Now);
+        ConflictProposal result = ProjectMerger.Propose(run, om, c, proposal);
+        if (result.Check!.IsValid && workspace.Project?.FilePath is { } file)
+            Guard(() => { workspace.Project.Save(file); return 0; });
+        return result.Check.IsValid
+            ? $"Proposal stored for {om.Key} conflict #{conflict}; the user accepts or rejects it in the merge window.\n{result.Check.Format()}"
+            : $"Proposal rejected — fix it and propose again:\n{result.Check.Format()}";
+    }
+
     private MergeRun LastMerge() => workspace.LastMerge ?? throw new McpException("No merge has run yet. Call merge_project first.");
 
     // ---- helpers ------------------------------------------------------------

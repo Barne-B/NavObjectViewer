@@ -94,6 +94,9 @@ public sealed class MergeConflict
     public int HunkCount { get; init; } = 1;
 
     public ConflictResolution? Resolution { get; set; }
+
+    /// <summary>An AI proposal for this conflict, not applied until a person accepts it.</summary>
+    public ConflictProposal? Proposal { get; set; }
     public bool IsResolved => Resolution is { Kind: not Merge.Resolution.Unresolved };
 
     /// <summary>Stable identity: object, path and the three texts.</summary>

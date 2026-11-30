@@ -37,7 +37,7 @@ the same CU — base mismatch is detected and a two-step merge is offered.
 | **1** ✅ | Merge project file, project compare, 2-way semantic diff, read-only MCP | Changed-object list matches `Compare-NAVApplicationObject` — *open: NAV model tools not installed on the dev machine* |
 | **2** ✅ | Deterministic 3-way merge, ID collision detection + renumbering, export, report, base-mismatch detection | Real add-on → customer merge with ≥ 80 % auto-merged — *open: needs a real base / add-on / customer triple* |
 | **3** ✅ | Remote workflow: partial exports, export requests, supplementary exports, pre-import check (finsql only optional, later) | No silent "deleted" for objects that were just not exported; result passes the pre-import check |
-| 4 | AI: C/AL knowledge pack, chat panel with project goal, conflict proposals, live MCP | Every bad proposal rejected; faster than fixing conflicts by hand |
+| **4** ✅ | AI: C/AL knowledge pack, chat panel with project goal, checked conflict proposals (live MCP attach moved to 5) | Every bad proposal rejected; faster than fixing conflicts by hand — *open: needs a real API key run* |
 | 5 | Customize mode: multi-object change sets, inline AI edit, compile-error loop | Small customization from chat to compiled with review clicks only |
 | 6 | Rerun on new add-on version, two-step merge for differing CUs | — |
 
@@ -126,3 +126,37 @@ the same CU — base mismatch is detected and a two-step merge is offered.
   Icon buttons now carry accessible names.
 - Verified on a real case: BRR with half of the customer objects removed → exactly those 42
   objects are requested from B; everything else merges as before.
+
+## Phase 4 result (AI)
+
+- New project `NavObjectViewer.Ai` (no UI): Claude through the official Anthropic SDK and Grok through the
+  OpenAI SDK (xAI endpoint), both as `Microsoft.Extensions.AI` chat clients. Default model `claude-opus-5-5`,
+  effort `high`; Claude runs on the beta surface with the SDK's refusal fallback to `claude-opus-4-8`.
+- **Keys** in the Windows Credential Manager (`NavObjectViewer/Claude`, `NavObjectViewer/Grok`), settings in
+  `%LOCALAPPDATA%\NavObjectViewer\ai.json`. **Opt-in per project** (`AiEnabled` in the `.navmerge`).
+- **Call log**: every request as one JSON line in `%LOCALAPPDATA%\NavObjectViewer\ai-log` (time, provider,
+  model, purpose, project, tokens, duration, error — no prompt or code).
+- **C/AL knowledge pack** (embedded `Knowledge/cal.md`): export format, CP850, sections, code syntax, Version
+  List, markers, three-way merge rules (OptionString order, renumbering, modify/delete), the no-database
+  workflow. Sent as the cached first part of the system prompt; the project context follows.
+- **Proposal check** (`Core/Merge/ProposalCheck`, deterministic, also used for MCP and for manual choices):
+  the merged object must parse; CP850 must store the text; BEGIN/CASE/END stay balanced; no name or @id
+  declared twice in a scope; no new structural part (glued procedures, duplicated elements); Manual text
+  may only use names that occur in some version of the object or are C/AL; objects referenced by number
+  must be in an export. Lines a side added but the proposal drops are a warning.
+  Verified: 0 false duplicate reports on 208,621 real declaration blocks; taking either side of all 28 real
+  BRR/SWB conflicts always passes; 15 of 28 "target, then other" glues are rejected, each for a real
+  reason (duplicate declarations, unbalanced blocks, duplicated actions).
+- **Conflict proposer**: one structured-output request with base/target/other, the deterministic candidate
+  and the global variables; a rejected proposal goes back once with the failed checks. Valid proposals are
+  stored in the project (`Proposals`) and reattached on reruns; nothing is applied without a click.
+- **Chat**: the MCP tools in process (read tools + `propose_resolution`; opening, merging and adding
+  exports stay with the user), the current selection as context, streamed answers, tool calls shown.
+- **MCP**: `propose_resolution` — external agents store checked proposals the user accepts in the app.
+- **UI**: AI toggle and assistant panel (Ctrl+I), "✦ Propose" in the resolve bar (Ctrl+P), proposal card
+  with confidence, explanation, check results, Accept / Edit first / Show result diff / Reject; AI settings
+  dialog; "Use cloud AI" in the project settings; friendly provider errors.
+- Verified: 100 unit tests (fake chat client for proposer retry, chat tool loop, call log); MCP end to end
+  on the real BRR project; the real Anthropic endpoint reached with an invalid key (401 shown and logged).
+- Not verified yet: a real conversation and proposals with a valid Claude or Grok key; the gate "faster
+  than fixing conflicts by hand". Live MCP attach to the running GUI moves to Phase 5 (change sets).

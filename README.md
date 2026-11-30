@@ -40,6 +40,11 @@ per-object files that re-import into C/SIDE byte-for-byte.
 - **Works over remote desktop**: exports may be partial; objects the merge cannot decide
   are listed as an export request with Object Designer filters, supplementary exports are
   added to a source, and a pre-import check replaces the compile you cannot run.
+- **AI assistant** (Claude or Grok, opt-in per project): a chat panel that knows C/AL, the
+  project goal and the merge, reads the exports through the same tools as the MCP server, and
+  conflict proposals that must pass deterministic checks (parses, CP850, BEGIN/END, no
+  duplicate declarations, no invented names or objects) before you can accept them. Keys live
+  in the Windows Credential Manager; every call is logged locally without code.
 - **MCP server** in the same exe, so Claude Code, Copilot and other agents can read and
   compare huge exports without loading them (see below).
 
@@ -56,6 +61,8 @@ src/NavObjectViewer.Core/   parser + exporter + search (no UI, unit-tested)
   Projects/                 MergeProject (*.navmerge), Workspace (open sources)
   Merge/                    ProjectMerger, ObjectMerger, TextMerge3, Renumber, MergeOutput
 src/NavObjectViewer.Mcp/    MCP tools + stdio host (no UI)
+src/NavObjectViewer.Ai/     Claude / Grok clients, C/AL knowledge pack, chat session,
+                            conflict proposer, key store, call log (no UI)
 src/NavObjectViewer/        WPF app (MVVM), AvalonEdit viewer, compare window
 tests/NavObjectViewer.Tests xUnit tests (parser, compare, MCP tools, indexer, export, ...)
 ```
@@ -86,7 +93,7 @@ NavObjectViewer.exe "path\to\project.navmerge"
 
 ### MCP server
 
-The same exe runs as a read-only MCP server over stdio:
+The same exe runs as an MCP server over stdio (read-only apart from adding exports and storing proposals in the project file):
 
 ```
 NavObjectViewer.exe --mcp [--project "C:\merges\x.navmerge"] [--open "C:\exports\base.txt=base"]...
@@ -102,7 +109,8 @@ Tools: `open_export`, `open_merge_project`, `list_sources`, `list_objects`,
 `get_object_outline`, `get_object_text` (by part, e.g. `["CODE","PostLines@12"]`),
 `get_procedure`, `search_code`, `compare_sources`, `diff_object`, `merge_project`,
 `list_merge_objects`, `get_merge_conflicts`, `get_export_requests`, `add_export`,
-`check_import`. Output is paged and
+`check_import`, `propose_resolution` (stores a checked proposal the user accepts in the
+app). Output is paged and
 windowed so a 243 MB export never lands in the model's context.
 
 ## Build / test / package

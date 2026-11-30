@@ -32,6 +32,7 @@ public partial class ProjectSettingsDialog : Window
         FileText.Text = project.FilePath ?? string.Empty;
         NameBox.Text = project.Name;
         GoalBox.Text = project.Goal;
+        AiEnabledBox.IsChecked = project.AiEnabled;
         DirectionBox.SelectedIndex = project.Direction == MergeDirection.AIntoB ? 0 : 1;
         VersionTagBox.Text = project.Rules.VersionTag;
         MarkerBox.Text = project.Rules.ModificationMarker;
@@ -90,6 +91,7 @@ public partial class ProjectSettingsDialog : Window
 
         _project.Name = NameBox.Text.Trim();
         _project.Goal = GoalBox.Text.Trim();
+        _project.AiEnabled = AiEnabledBox.IsChecked == true;
         _project.Direction = DirectionBox.SelectedIndex == 1 ? MergeDirection.BIntoA : MergeDirection.AIntoB;
         _project.Rules.VersionTag = VersionTagBox.Text.Trim();
         _project.Rules.ModificationMarker = MarkerBox.Text.Trim();
