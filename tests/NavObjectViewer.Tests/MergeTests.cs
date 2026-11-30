@@ -404,6 +404,40 @@ public sealed class ProjectMergerTests : IDisposable
     }
 
     [Fact]
+    public void Mcp_merge_tools_report_outcomes_and_conflict_diffs()
+    {
+        Workspace ws = Project(
+            Page("NAVW19.00"),
+            Page("NAVW19.00", AddonAction, Body((3, "AddonVersion;"))),
+            Page("NAVW19.00", CustomerAction, Body((3, "CustomerVersion;"))));
+        var tools = new NavObjectViewer.Mcp.NavTools(ws);
+
+        string summary = tools.MergeProjectTool();
+        Assert.Contains("Conflict", summary);
+        Assert.Contains("Page 21 Customer Card: BothChanged CODE/Check@1", summary);
+
+        Assert.Contains("Conflict   Page 21", tools.ListMergeObjects("Conflict"));
+
+        string conflicts = tools.GetMergeConflicts("PAG", 21);
+        Assert.Contains("+       CustomerVersion;", conflicts);
+        Assert.Contains("+       AddonVersion;", conflicts);
+    }
+
+    [Fact]
+    public void Changed_only_export_skips_objects_equal_to_the_target()
+    {
+        MergeRun run = ProjectMerger.Run(Project(
+            Codeunit(1, "EXIT;") + Codeunit(2, "EXIT;"),
+            Codeunit(1, "EXIT;") + Codeunit(2, "ADDON;"),
+            Codeunit(1, "CUST;") + Codeunit(2, "EXIT;")));
+
+        string file = Path.Combine(_dir, "out", "changed-only.txt");
+        Assert.Equal(1, MergeOutput.WriteCombined(run, file, changedOnly: true));
+        Assert.Equal([2], new ObjectIndexer().IndexFile(file).Select(o => o.Id));
+        Assert.Equal(2, MergeOutput.WriteCombined(run, Path.Combine(_dir, "out", "all.txt")));
+    }
+
+    [Fact]
     public void Output_writes_importable_objects_and_a_report()
     {
         MergeRun run = ProjectMerger.Run(Project(
@@ -416,6 +450,9 @@ public sealed class ProjectMergerTests : IDisposable
         List<NavObject> written = new ObjectIndexer().IndexFile(file);
         NavObject page = Assert.Single(written);
         Assert.Empty(CalParser.Parse(ObjectReader.ReadBytes(page)).Diagnostics);
+
+        // Changed only: the page differs from the customer DB (B), so it is exported.
+        Assert.Equal(1, MergeOutput.WriteCombined(run, Path.Combine(_dir, "out", "changed.txt"), changedOnly: true));
 
         string report = Path.Combine(_dir, "report.html");
         MergeOutput.WriteReport(run, report);

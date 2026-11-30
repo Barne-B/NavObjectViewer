@@ -63,6 +63,9 @@ public sealed class Workspace
 
     public MergeProject? Project { get; private set; }
 
+    /// <summary>The last merge run of the open project (set by the UI or the MCP merge tool).</summary>
+    public Merge.MergeRun? LastMerge { get; set; }
+
     public IReadOnlyCollection<ExportSource> Sources => _sources.Values.OrderBy(s => s.Alias).ToList();
 
     public event Action? Changed;
@@ -87,6 +90,7 @@ public sealed class Workspace
             _sources[AliasOf(s.Role)] = ExportSource.Load(AliasOf(s.Role), resolved, progress, ct);
         }
         Project = project;
+        LastMerge = null;
         Changed?.Invoke();
         return project;
     }

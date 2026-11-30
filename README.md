@@ -32,6 +32,11 @@ per-object files that re-import into C/SIDE byte-for-byte.
   shown side by side (F7 / Shift+F7 jump between differences).
 - **Merge projects** (`*.navmerge`): base / A / B sources (e.g. standard NAV, add-on,
   customer database), the merge goal, direction and rules in one file.
+- **Three-way merge** of a merge project (e.g. add-on into the customer database):
+  automatic merge of non-overlapping changes down to single code lines, conflicts with
+  "base → each side" diffs and one-click resolutions, ID collision renumbering, Version
+  List merge, decisions saved for reruns, export of the importable result plus an HTML
+  report.
 - **MCP server** in the same exe, so Claude Code, Copilot and other agents can read and
   compare huge exports without loading them (see below).
 
@@ -46,6 +51,7 @@ src/NavObjectViewer.Core/   parser + exporter + search (no UI, unit-tested)
                             controls, actions, procedures ...) for diff and merge
   Compare/                  ProjectComparer, SemanticDiff, LineDiff
   Projects/                 MergeProject (*.navmerge), Workspace (open sources)
+  Merge/                    ProjectMerger, ObjectMerger, TextMerge3, Renumber, MergeOutput
 src/NavObjectViewer.Mcp/    MCP tools + stdio host (no UI)
 src/NavObjectViewer/        WPF app (MVVM), AvalonEdit viewer, compare window
 tests/NavObjectViewer.Tests xUnit tests (parser, compare, MCP tools, indexer, export, ...)
@@ -91,7 +97,8 @@ claude mcp add navobj -- "C:\path\to\NavObjectViewer.exe" --mcp
 
 Tools: `open_export`, `open_merge_project`, `list_sources`, `list_objects`,
 `get_object_outline`, `get_object_text` (by part, e.g. `["CODE","PostLines@12"]`),
-`get_procedure`, `search_code`, `compare_sources`, `diff_object`. Output is paged and
+`get_procedure`, `search_code`, `compare_sources`, `diff_object`, `merge_project`,
+`list_merge_objects`, `get_merge_conflicts`. Output is paged and
 windowed so a 243 MB export never lands in the model's context.
 
 ## Build / test / package

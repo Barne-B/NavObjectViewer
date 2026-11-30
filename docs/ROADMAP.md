@@ -33,7 +33,7 @@ the same CU — base mismatch is detected and a two-step merge is offered.
 |---|---|---|
 | **0** ✅ | .NET 10, compare hashes, lossless C/AL parser | Corpus round-trips byte-exact with no unparsed lines |
 | **1** ✅ | Merge project file, project compare, 2-way semantic diff, read-only MCP | Changed-object list matches `Compare-NAVApplicationObject` — *open: NAV model tools not installed on the dev machine* |
-| 2 | Deterministic 3-way merge, ID collision detection + renumbering, export, report, base-mismatch detection | Real add-on → customer merge with ≥ 80 % auto-merged |
+| **2** ✅ | Deterministic 3-way merge, ID collision detection + renumbering, export, report, base-mismatch detection | Real add-on → customer merge with ≥ 80 % auto-merged — *open: needs a real base / add-on / customer triple* |
 | 3 | finsql export / import / compile, errors linked to code | Merge result compiles on the dev database |
 | 4 | AI: C/AL knowledge pack, chat panel with project goal, conflict proposals, live MCP | Every bad proposal rejected; faster than fixing conflicts by hand |
 | 5 | Customize mode: multi-object change sets, inline AI edit, compile-error loop | Small customization from chat to compiled with review clicks only |
@@ -71,3 +71,34 @@ the same CU — base mismatch is detected and a two-step merge is offered.
   synchronized side-by-side diff with C/AL highlighting, real line numbers and F7
   navigation; dark and light theme.
 - Not yet: editing the project's goal/rules in the UI (edit the JSON for now).
+
+## Phase 2 result
+
+- Engine (`NavObjectViewer.Core.Merge`): `ProjectMerger` decides per object via the hashes
+  (Identical, FromTarget, FromOther, Inserted, Deleted) and runs `ObjectMerger` when both
+  sides changed an object. Parts are matched by key; untouched and one-sided parts are
+  copied as raw bytes, other-side additions are anchored after their predecessor, a
+  reorder made by only one side is followed, renames follow the side that renamed, code
+  bodies are merged line by line (`TextMerge3` on a Myers `LineDiffer`), documentation
+  triggers keep both sides' entries. Every conflict keeps the target's version until decided.
+- Conflicts: BothChanged (with hunk count and both-orders variants), ModifyDelete,
+  BothInserted (element ID collision), ObjectIdCollision. Resolutions: take target / other,
+  target-then-other, other-then-target, delete, manual text (strict CP850), renumber other
+  (elements, or objects including pattern-based reference rewriting with change counts).
+- Decisions are saved in the `.navmerge` file by conflict hash and replayed on reruns.
+- Version Lists merge per product family; the project's version tag is applied where the
+  other side's changes went in.
+- Warnings: no base, differing standard versions in A and B (different CUs), new objects
+  in the target's ID range, ID collisions.
+- Output: combined or per-object `.txt` ("changed only" = what differs from the target
+  database), HTML report, text summary. MCP: `merge_project`, `list_merge_objects`,
+  `get_merge_conflicts` (read-only).
+- UI: Merge window (main window → Merge, compare window → Merge, or open a `.navmerge`
+  with sides A and B): warnings bar, outcome chips, object list with open-conflict count,
+  per conflict "base → target" and "base → other" diffs, resolve bar, manual editor,
+  F8 next conflict, save decisions, report, export.
+- Verified: 68 unit tests; on 302 real changed objects merge(b,x,b)=x byte-exact,
+  merge(b,b,x)≡x, merge(b,x,x)=x, all results parse; real 3-way runs (BRR, SWB pairs from
+  the Merges folder) parse cleanly, BRR auto-merges 89 % of objects changed on both sides.
+- Not verified yet: the 80 % gate on a real standard / add-on / customer triple, and the
+  Alt+←/→ shortcuts (only the buttons were exercised by UI automation).

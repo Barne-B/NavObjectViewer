@@ -62,11 +62,16 @@ public sealed class BoolToVisibilityConverter : IValueConverter
         => value is Visibility.Visible;
 }
 
-/// <summary>Visible when the bound string is empty (placeholder text over a TextBox).</summary>
+/// <summary>Visible when the bound string is empty (placeholder text over a TextBox). ConverterParameter="invert" flips it.</summary>
 public sealed class EmptyToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => string.IsNullOrEmpty(value as string) ? Visibility.Visible : Visibility.Collapsed;
+    {
+        bool empty = string.IsNullOrEmpty(value as string);
+        if (string.Equals(parameter as string, "invert", StringComparison.OrdinalIgnoreCase))
+            empty = !empty;
+        return empty ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();

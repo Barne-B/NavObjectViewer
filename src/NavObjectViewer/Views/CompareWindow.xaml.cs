@@ -46,6 +46,12 @@ public partial class CompareWindow : Window
             ComparisonsGrid.ScrollIntoView(_vm.SelectedRow);
     }
 
+    private void Merge_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Project?.FilePath is { } path)
+            new MergeWindow(path) { Owner = Owner ?? this }.Show();
+    }
+
     private void NextDiff_Click(object sender, RoutedEventArgs e) => DiffView.NextDifference();
 
     private void PrevDiff_Click(object sender, RoutedEventArgs e) => DiffView.PreviousDifference();

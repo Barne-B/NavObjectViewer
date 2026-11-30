@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using NavObjectViewer.Core.Compare;
 using NavObjectViewer.Core.Models;
+using NavObjectViewer.Core.Services;
 
 namespace NavObjectViewer.Core.Merge;
 
@@ -48,7 +49,26 @@ public static class MergeOutput
     /// imported into the target to get the merged state.
     /// </summary>
     private static IEnumerable<ObjectMerge> Select(MergeRun run, bool changedOnly)
-        => ResultObjects(run).Where(o => !changedOnly || o.Outcome is not (MergeOutcome.FromTarget or MergeOutcome.Identical) || o.Notes.Count > 0);
+        => ResultObjects(run).Where(o => !changedOnly || DiffersFromTarget(o));
+
+    /// <summary>True when importing the result would change the target database's object.</summary>
+    public static bool DiffersFromTarget(ObjectMerge om)
+    {
+        if (om.Result is null)
+            return false;
+        if (om.Target is null)
+            return true;
+        byte[] target = ObjectReader.ReadBytes(om.Target);
+        return !Trim(target).SequenceEqual(Trim(om.Result));
+
+        static ReadOnlySpan<byte> Trim(byte[] b)
+        {
+            int end = b.Length;
+            while (end > 0 && (b[end - 1] == (byte)'\r' || b[end - 1] == (byte)'\n'))
+                end--;
+            return b.AsSpan(0, end);
+        }
+    }
 
     private static void WriteBlock(Stream s, byte[] bytes)
     {

@@ -97,7 +97,7 @@ public partial class MainWindow : Window
         string path = cli[1];
         if (path.EndsWith(Core.Projects.MergeProject.Extension, StringComparison.OrdinalIgnoreCase) && File.Exists(path))
         {
-            new CompareWindow(projectPath: path) { Owner = this }.Show();
+            OpenProjectWindow(path);
             return;
         }
 
@@ -192,6 +192,27 @@ public partial class MainWindow : Window
                 break;
         }
     }
+
+    /// <summary>A project with sides A and B opens in the merge window, otherwise in the compare window.</summary>
+    private void OpenProjectWindow(string path)
+    {
+        try
+        {
+            var project = Core.Projects.MergeProject.Load(path);
+            bool canMerge = project.Source(Core.Projects.SourceRole.A) is not null && project.Source(Core.Projects.SourceRole.B) is not null;
+            Window w = canMerge ? new MergeWindow(path) : new CompareWindow(projectPath: path);
+            w.Owner = this;
+            w.Show();
+        }
+        catch (Exception ex)
+        {
+            Logging.Log("OpenProjectWindow", ex);
+            MessageBox.Show(this, $"Could not open the project: {ex.Message}", "Merge project", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void Merge_Click(object sender, RoutedEventArgs e)
+        => new MergeWindow { Owner = this }.Show();
 
     private void Compare_Click(object sender, RoutedEventArgs e)
         => new CompareWindow(_vm.CurrentPath) { Owner = this }.Show();

@@ -3,6 +3,7 @@ using System.Text;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using NavObjectViewer.Core.Compare;
+using NavObjectViewer.Core.Merge;
 using NavObjectViewer.Core.Model;
 using NavObjectViewer.Core.Models;
 using NavObjectViewer.Core.Projects;
@@ -233,6 +234,76 @@ public sealed class NavTools(Workspace workspace)
         }
         return sb.ToString();
     }
+
+    [McpServerTool(Name = "merge_project", ReadOnly = true, Idempotent = true)]
+    [Description("Run the deterministic three-way merge of the open merge project (base / a / b, direction from the project). Nothing is written. Returns outcome counts, warnings and the objects with conflicts.")]
+    public string MergeProjectTool(int maxObjects = 100)
+    {
+        if (workspace.Project is null)
+            throw new McpException("No merge project is open. Use open_merge_project first.");
+        MergeRun run = Guard(() => ProjectMerger.Run(workspace));
+        workspace.LastMerge = run;
+
+        var sb = new StringBuilder(MergeOutput.Summary(run));
+        var conflicted = run.Objects.Where(o => o.Conflicts.Count > 0).ToList();
+        sb.AppendLine($"Objects with conflicts: {conflicted.Count}{(conflicted.Count > maxObjects ? $" (first {maxObjects})" : "")}");
+        foreach (ObjectMerge om in conflicted.Take(maxObjects))
+            sb.AppendLine($"  {om.Key} {om.Name}: " + string.Join(", ", om.Conflicts.Select(c => $"{c.Kind} {(c.Path.Length == 0 ? "(object)" : c.Path)}")));
+        return sb.ToString();
+    }
+
+    [McpServerTool(Name = "list_merge_objects", ReadOnly = true, Idempotent = true)]
+    [Description("List objects of the last merge by outcome: Identical, FromTarget, FromOther, Merged, Inserted, Deleted, Conflict. Includes merged parts and notes.")]
+    public string ListMergeObjects([Description("Comma-separated outcomes; default all except Identical and FromTarget.")] string? outcomes = null,
+        int offset = 0, int limit = 200)
+    {
+        MergeRun run = LastMerge();
+        HashSet<MergeOutcome> wanted = string.IsNullOrWhiteSpace(outcomes)
+            ? Enum.GetValues<MergeOutcome>().Except([MergeOutcome.Identical, MergeOutcome.FromTarget]).ToHashSet()
+            : outcomes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(o => Enum.TryParse(o, true, out MergeOutcome x) ? x : throw new McpException($"Unknown outcome '{o}'.")).ToHashSet();
+        var list = run.Objects.Where(o => wanted.Contains(o.Outcome)).ToList();
+        var sb = new StringBuilder($"{list.Count:N0} objects{Page(list.Count, offset, limit)}\n");
+        foreach (ObjectMerge om in list.Skip(offset).Take(limit))
+        {
+            sb.AppendLine($"{om.Outcome,-10} {om.Key} {om.Name}");
+            foreach (string part in om.MergedParts.Take(8))
+                sb.AppendLine($"    merged: {part}");
+            foreach (string note in om.Notes)
+                sb.AppendLine($"    note: {note}");
+        }
+        return sb.ToString();
+    }
+
+    [McpServerTool(Name = "get_merge_conflicts", ReadOnly = true, Idempotent = true)]
+    [Description("The conflicts of one object in the last merge: for each, the kind, the part path, and what the target and the other side changed relative to the base (unified diffs).")]
+    public string GetMergeConflicts(string type, int id, int maxChars = DefaultMaxChars)
+    {
+        MergeRun run = LastMerge();
+        ObjectMerge om = run.Find(ParseType(type), id) ?? throw new McpException($"{type} {id} is not part of the merge.");
+        if (om.Conflicts.Count == 0)
+            return $"{om.Key} {om.Name}: no conflicts ({om.Outcome}).";
+
+        var sb = new StringBuilder($"{om.Key} {om.Name}: {om.Conflicts.Count} conflict(s); target = {run.TargetSide}, other = {run.OtherSide}\n");
+        for (int i = 0; i < om.Conflicts.Count; i++)
+        {
+            MergeConflict c = om.Conflicts[i];
+            sb.AppendLine($"=== #{i + 1} {c.Kind} {(c.Path.Length == 0 ? "(whole object)" : c.Path)} — {(c.IsResolved ? "resolved: " + c.Resolution!.Kind : "open")}");
+            sb.AppendLine($"--- base → {run.TargetSide} (target)");
+            sb.Append(c.BaseText is null ? Prefixed('+', c.TargetText ?? "") : LineDiff.Unified(c.BaseText, c.TargetText ?? ""));
+            sb.AppendLine($"--- base → {run.OtherSide} (other)");
+            sb.Append(c.BaseText is null ? Prefixed('+', c.OtherText ?? "") : LineDiff.Unified(c.BaseText, c.OtherText ?? ""));
+            if (sb.Length > maxChars)
+            {
+                sb.Length = maxChars;
+                sb.Append("\n[truncated]");
+                break;
+            }
+        }
+        return sb.ToString();
+    }
+
+    private MergeRun LastMerge() => workspace.LastMerge ?? throw new McpException("No merge has run yet. Call merge_project first.");
 
     // ---- helpers ------------------------------------------------------------
 
