@@ -44,7 +44,7 @@ jobs:
         run: |
           $version = "v1.0.${{ github.run_number }}"
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          $src = "src/NavObjectViewer/bin/Release/net8.0-windows/win-x64/publish/NavObjectViewer.exe"
+          $src = "src/NavObjectViewer/bin/Release/net10.0-windows/win-x64/publish/NavObjectViewer.exe"
           if (-not (Test-Path $src)) { throw "Published exe not found at $src" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item $src "dist/NavObjectViewer-$version.exe"

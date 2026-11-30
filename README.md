@@ -40,7 +40,7 @@ tests/NavObjectViewer.Tests xUnit tests (indexer, exporter round-trip, search, c
 
 ## Requirements
 
-- Windows, .NET 8 SDK (to build). The published single-file exe is self-contained
+- Windows, .NET 10 SDK (to build). The published single-file exe is self-contained
   and needs no runtime installed.
 
 ## Run
@@ -48,7 +48,7 @@ tests/NavObjectViewer.Tests xUnit tests (indexer, exporter round-trip, search, c
 Prebuilt self-contained executable:
 
 ```
-src\NavObjectViewer\bin\Release\net8.0-windows\win-x64\publish\NavObjectViewer.exe
+src\NavObjectViewer\bin\Release\net10.0-windows\win-x64\publish\NavObjectViewer.exe
 ```
 
 Then **Open File…** (your combined `.txt`) or **Open Folder…** (a folder of `.txt`
