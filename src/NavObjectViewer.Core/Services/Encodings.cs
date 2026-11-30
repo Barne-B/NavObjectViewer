@@ -34,4 +34,23 @@ public static class Encodings
             return _cp850;
         }
     }
+
+    private static Encoding? _cp850Strict;
+
+    /// <summary>
+    /// CP850 that throws on characters it cannot represent, for writing merged or edited text:
+    /// a silent '?' would corrupt the object on import.
+    /// </summary>
+    public static Encoding NavStrict
+    {
+        get
+        {
+            if (_cp850Strict is null)
+            {
+                Register();
+                _cp850Strict = Encoding.GetEncoding(NavCodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ReplacementFallback);
+            }
+            return _cp850Strict;
+        }
+    }
 }
