@@ -28,6 +28,15 @@ public sealed class NavObject
     public string Time { get; set; } = string.Empty;
     public bool Modified { get; set; }
 
+    /// <summary>XxHash128 (hex) of the object's bytes as exported: same hash, same object.</summary>
+    public string ContentHash { get; set; } = string.Empty;
+
+    /// <summary>
+    /// XxHash128 (hex) ignoring Date, Time, Modified, Version List, blank lines, trailing
+    /// whitespace and line endings: same hash, no real change between two versions.
+    /// </summary>
+    public string CompareHash { get; set; } = string.Empty;
+
     /// <summary>True when the header used the unusual bracketed form: OBJECT [Type Id Name ].</summary>
     public bool IsAnomalous { get; set; }
 

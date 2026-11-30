@@ -33,7 +33,9 @@ per-object files that re-import into C/SIDE byte-for-byte.
 src/NavObjectViewer.Core/   parser + exporter + search (no UI, unit-tested)
   Models/                   NavObject, NavObjectType
   Services/                 ObjectIndexer, ObjectReader, ObjectExporter,
-                            FullTextSearch, IndexCache, Encodings (CP850)
+                            FullTextSearch, IndexCache, ObjectHasher, Encodings (CP850)
+  Model/                    CalParser: lossless C/AL tree (sections, fields,
+                            controls, procedures ...) for diff and merge
 src/NavObjectViewer/        WPF app (MVVM), AvalonEdit viewer
 tests/NavObjectViewer.Tests xUnit tests (indexer, exporter round-trip, search, cache)
 ```
@@ -80,5 +82,8 @@ dotnet publish src/NavObjectViewer/NavObjectViewer.csproj -c Release -r win-x64 
   syntax highlighting and with word-wrap on, so the viewer never hangs on them.
 - Any unexpected error is logged to `%LOCALAPPDATA%\NavObjectViewer\logs\error.log`
   and shown in a dialog rather than crashing the app.
-- Not yet implemented (possible next phase): cross-references / find-usages / table
-  relationship navigation, and a UTF-8 re-encode export option.
+- Roadmap (merge projects, MCP server, AI assistant): see `docs/ROADMAP.md`.
+- Parser round-trip against real exports: set `NAVOBJ_CORPUS` to export files or
+  folders (`;`-separated) and run the tests. Real exports never go into the repo.
+- Not yet implemented: cross-references / find-usages / table relationship navigation,
+  and a UTF-8 re-encode export option.

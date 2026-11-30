@@ -39,6 +39,7 @@ public sealed partial class ObjectIndexer
 
         NavObject? current = null;
         var props = new PropsState();
+        var hasher = new ObjectHasher();
 
         // Handle one complete line (span excludes the trailing '\n', may include '\r').
         void ProcessLine(ReadOnlySpan<byte> line, long start, long endExclusive)
@@ -51,7 +52,10 @@ public sealed partial class ObjectIndexer
                 {
                     // Close the previous object at this header's start.
                     if (current is not null)
+                    {
                         current.EndOffset = start;
+                        hasher.Finish(current);
+                    }
 
                     current = new NavObject
                     {
@@ -65,13 +69,17 @@ public sealed partial class ObjectIndexer
                     };
                     results.Add(current);
                     props.Reset();
+                    hasher.AddLine(line, isMetadata: false);
                     return;
                 }
                 // Prefix matched but not a valid header — treat as ordinary body line.
             }
 
-            if (current is not null && !props.Done)
-                props.Feed(DecodeLine(enc, line), current);
+            if (current is null)
+                return;
+
+            bool isMetadata = !props.Done && props.Feed(DecodeLine(enc, line), current);
+            hasher.AddLine(line, isMetadata);
         }
 
         int read;
@@ -115,7 +123,10 @@ public sealed partial class ObjectIndexer
             ProcessLine(CollectionsMarshal.AsSpan(carry), lineStart, chunkBase);
 
         if (current is not null)
+        {
             current.EndOffset = fileLength;
+            hasher.Finish(current);
+        }
 
         progress?.Report(1.0);
         return results;
@@ -163,17 +174,18 @@ public sealed partial class ObjectIndexer
             Done = false;
         }
 
-        public void Feed(string line, NavObject obj)
+        /// <summary>Consume one line; returns true when it is a Date/Time/Modified/Version List line.</summary>
+        public bool Feed(string line, NavObject obj)
         {
             if (Done)
-                return;
+                return false;
 
             string t = line.Trim();
             if (!_sawHeader)
             {
                 if (t == "OBJECT-PROPERTIES")
                     _sawHeader = true;
-                return;
+                return false;
             }
 
             switch (t)
@@ -181,22 +193,22 @@ public sealed partial class ObjectIndexer
                 case "{":
                     _depth++;
                     _entered = true;
-                    return;
+                    return false;
                 case "}":
                     _depth--;
                     if (_entered && _depth <= 0)
                         Done = true;
-                    return;
+                    return false;
             }
 
-            AssignMeta(t, obj);
+            return AssignMeta(t, obj);
         }
 
-        private static void AssignMeta(string line, NavObject obj)
+        private static bool AssignMeta(string line, NavObject obj)
         {
             int eq = line.IndexOf('=');
             if (eq <= 0)
-                return;
+                return false;
 
             string key = line[..eq].Trim();
             string val = line[(eq + 1)..].Trim().TrimEnd(';').Trim();
@@ -214,7 +226,10 @@ public sealed partial class ObjectIndexer
                 case "Version List":
                     obj.VersionList = val;
                     break;
+                default:
+                    return false;
             }
+            return true;
         }
     }
 }
