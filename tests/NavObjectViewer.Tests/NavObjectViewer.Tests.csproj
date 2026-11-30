@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\NavObjectViewer.Core\NavObjectViewer.Core.csproj" />
+    <ProjectReference Include="..\..\src\NavObjectViewer.Mcp\NavObjectViewer.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

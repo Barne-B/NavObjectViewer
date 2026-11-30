@@ -24,6 +24,10 @@ public sealed partial class ObjectIndexer
     /// <summary>Index a single export file. Reports fractional progress (0..1).</summary>
     public List<NavObject> IndexFile(string path, IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        if (IsBinary(path))
+            throw new InvalidDataException(
+                $"'{Path.GetFileName(path)}' is a binary file (e.g. a .fob), not a C/AL text export. Export the objects as text (.txt).");
+
         var results = new List<NavObject>();
         Encoding enc = Encodings.Nav;
         long fileLength = new FileInfo(path).Length;
@@ -142,10 +146,20 @@ public sealed partial class ObjectIndexer
         for (int f = 0; f < files.Length; f++)
         {
             ct.ThrowIfCancellationRequested();
-            all.AddRange(IndexFile(files[f], null, ct));
+            if (!IsBinary(files[f]))
+                all.AddRange(IndexFile(files[f], null, ct));
             progress?.Report((double)(f + 1) / files.Length);
         }
         return all;
+    }
+
+    /// <summary>Text exports never contain NUL bytes; binary .fob files do within the first block.</summary>
+    public static bool IsBinary(string path)
+    {
+        Span<byte> head = stackalloc byte[8192];
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        int n = fs.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+        return head[..n].Contains((byte)0);
     }
 
     private static bool StartsWithObjectPrefix(ReadOnlySpan<byte> line)

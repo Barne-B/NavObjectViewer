@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace NavObjectViewer;
+namespace NavObjectViewer.Core.Services;
 
 /// <summary>Case-insensitive name matching. Uses wildcard semantics when the pattern
 /// contains <c>*</c> or <c>?</c>, otherwise a plain substring match.</summary>

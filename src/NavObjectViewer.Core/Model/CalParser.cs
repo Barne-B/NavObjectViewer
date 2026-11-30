@@ -265,8 +265,33 @@ public static partial class CalParser
             string propName = (eq > indent ? text[indent..eq] : text[indent..]).Trim();
             CalNode prop = ctx.Node(CalNodeKind.Property, Unique(seen, propName), start, i);
             prop.Name = propName;
+            if (eq > indent && text[(eq + 1)..].Trim() == "ACTIONS")
+                ParseActionList(ctx, prop, start, i, indent);
             section.Add(prop);
         }
+    }
+
+    /// <summary>
+    /// "ActionList=ACTIONS" followed by "{ ... }" on the same indent: each action becomes an
+    /// element keyed by its id, so actions can be diffed and merged one by one.
+    /// </summary>
+    private static void ParseActionList(Context ctx, CalNode prop, int start, int end, int indent)
+    {
+        string pad = new(' ', indent);
+        int open = start + 1;
+        if (open >= end || ctx.Lines[open].Text != pad + "{")
+            return;
+
+        int close = open + 1;
+        while (close < end && ctx.Lines[close].Text != pad + "}")
+            close++;
+        if (close >= end)
+            return;
+
+        prop.Add(ctx.Node(CalNodeKind.Trivia, "open", start, open + 1));
+        if (close > open + 1)
+            ParseElements(ctx, prop, "ACTIONS", open + 1, close, indent + 2);
+        prop.Add(ctx.Node(CalNodeKind.Trivia, "close", close, end));
     }
 
     private static bool IsPropertyStart(CalLine line, int indent)
@@ -301,12 +326,13 @@ public static partial class CalParser
                 i++;
 
             ordinal++;
-            string key = ElementKey(ctx.Lines[start].Text, indent, sectionName, out int? number);
+            string key = ElementKey(ctx.Lines[start].Text, indent, sectionName, out int? number, out string? name);
             if (key.Length == 0)
                 key = "~" + ordinal;
 
             CalNode element = ctx.Node(CalNodeKind.Element, Unique(seen, key), start, i);
             element.Number = number;
+            element.Name = name;
             section.Add(element);
         }
     }
@@ -314,11 +340,16 @@ public static partial class CalParser
     private static bool IsElementStart(CalLine line, int indent)
         => line.Indent == indent && line.Text.Length > indent && line.Text[indent] == '{';
 
-    private static string ElementKey(string firstLine, int indent, string sectionName, out int? number)
+    private static string ElementKey(string firstLine, int indent, string sectionName, out int? number, out string? name)
     {
         number = null;
+        name = null;
         string inner = firstLine[(indent + 1)..];
         string[] cols = inner.Split(';');
+
+        // Table fields: { No ; Enabled ; Name ; Type ; ...
+        if (sectionName == "FIELDS" && cols.Length > 3)
+            name = cols[2].Trim();
         int col = SecondColumnKeySections.Contains(sectionName) ? 1 : 0;
         if (cols.Length <= col)
             return string.Empty;

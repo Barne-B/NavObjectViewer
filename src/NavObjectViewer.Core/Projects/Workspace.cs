@@ -1,0 +1,112 @@
+using System.Collections.Concurrent;
+using NavObjectViewer.Core.Model;
+using NavObjectViewer.Core.Models;
+using NavObjectViewer.Core.Services;
+
+namespace NavObjectViewer.Core.Projects;
+
+/// <summary>An indexed export file or folder registered under an alias.</summary>
+public sealed class ExportSource
+{
+    private readonly Dictionary<(NavObjectType, int), NavObject> _byKey = [];
+
+    private ExportSource(string alias, string path, bool isFolder, List<NavObject> objects)
+    {
+        Alias = alias;
+        Path = path;
+        IsFolder = isFolder;
+        Objects = objects;
+        foreach (NavObject o in objects)
+            _byKey.TryAdd((o.Type, o.Id), o);
+    }
+
+    public string Alias { get; }
+    public string Path { get; }
+    public bool IsFolder { get; }
+    public IReadOnlyList<NavObject> Objects { get; }
+
+    public NavObject? Find(NavObjectType type, int id) => _byKey.GetValueOrDefault((type, id));
+
+    public CalObject Parse(NavObject obj) => CalParser.Parse(ObjectReader.ReadBytes(obj));
+
+    /// <summary>Index a file (using the index cache) or a folder of *.txt exports.</summary>
+    public static ExportSource Load(string alias, string path, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        string full = System.IO.Path.GetFullPath(path);
+        var indexer = new ObjectIndexer();
+
+        if (Directory.Exists(full))
+            return new ExportSource(alias, full, true, indexer.IndexDirectory(full, recursive: true, progress, ct));
+
+        if (!File.Exists(full))
+            throw new FileNotFoundException($"Export '{full}' does not exist.", full);
+
+        List<NavObject>? objects = IndexCache.TryLoad(full);
+        if (objects is null)
+        {
+            objects = indexer.IndexFile(full, progress, ct);
+            IndexCache.Save(full, objects);
+        }
+        return new ExportSource(alias, full, false, objects);
+    }
+
+    public override string ToString() => $"{Alias}: {Path} ({Objects.Count} objects)";
+}
+
+/// <summary>
+/// The open sources and merge project of one session. Shared by the UI, the in-app AI
+/// and the MCP server so they all see the same state.
+/// </summary>
+public sealed class Workspace
+{
+    private readonly ConcurrentDictionary<string, ExportSource> _sources = new(StringComparer.OrdinalIgnoreCase);
+
+    public MergeProject? Project { get; private set; }
+
+    public IReadOnlyCollection<ExportSource> Sources => _sources.Values.OrderBy(s => s.Alias).ToList();
+
+    public event Action? Changed;
+
+    public ExportSource Open(string path, string? alias = null, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        alias = string.IsNullOrWhiteSpace(alias) ? DefaultAlias(path) : alias.Trim();
+        ExportSource source = ExportSource.Load(alias, path, progress, ct);
+        _sources[alias] = source;
+        Changed?.Invoke();
+        return source;
+    }
+
+    /// <summary>Open a merge project and register its sources as "base", "a" and "b".</summary>
+    public MergeProject OpenProject(string path, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        MergeProject project = MergeProject.Load(path);
+        foreach (ProjectSource s in project.Sources)
+        {
+            ct.ThrowIfCancellationRequested();
+            string resolved = project.ResolvePath(s);
+            _sources[AliasOf(s.Role)] = ExportSource.Load(AliasOf(s.Role), resolved, progress, ct);
+        }
+        Project = project;
+        Changed?.Invoke();
+        return project;
+    }
+
+    public static string AliasOf(SourceRole role) => role.ToString().ToLowerInvariant();
+
+    public ExportSource Get(string alias)
+        => _sources.TryGetValue(alias, out ExportSource? s)
+            ? s
+            : throw new KeyNotFoundException(
+                $"No source '{alias}'. Open sources: {(_sources.IsEmpty ? "none" : string.Join(", ", _sources.Keys))}.");
+
+    public bool TryGet(string alias, out ExportSource? source) => _sources.TryGetValue(alias, out source);
+
+    private string DefaultAlias(string path)
+    {
+        string stem = System.IO.Path.GetFileNameWithoutExtension(path.TrimEnd('\\', '/'));
+        string alias = stem;
+        for (int n = 2; _sources.ContainsKey(alias) && !string.Equals(_sources[alias].Path, System.IO.Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase); n++)
+            alias = $"{stem}-{n}";
+        return alias;
+    }
+}

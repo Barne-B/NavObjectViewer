@@ -34,6 +34,16 @@ public static class NavObjectTypes
         _ => "OBJ",
     };
 
+    /// <summary>Parse a type given by name ("Table") or 3-letter prefix ("TAB", "COD"), case-insensitive.</summary>
+    public static NavObjectType ParseLoose(string token)
+    {
+        NavObjectType byName = Parse(token.Trim());
+        if (byName != NavObjectType.Unknown)
+            return byName;
+        return Enum.GetValues<NavObjectType>()
+            .FirstOrDefault(t => t != NavObjectType.Unknown && t.Prefix().Equals(token.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Parse the type token from an OBJECT header (case-insensitive).</summary>
     public static NavObjectType Parse(string token) => token.ToLowerInvariant() switch
     {

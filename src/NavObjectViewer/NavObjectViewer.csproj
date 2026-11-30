@@ -9,6 +9,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>NavObjectViewer</AssemblyName>
     <RootNamespace>NavObjectViewer</RootNamespace>
+    <StartupObject>NavObjectViewer.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NavObjectViewer.Core\NavObjectViewer.Core.csproj" />
+    <ProjectReference Include="..\NavObjectViewer.Mcp\NavObjectViewer.Mcp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
