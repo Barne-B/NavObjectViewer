@@ -1,0 +1,30 @@
+<Window x:Class="NavObjectViewer.Views.AddExportDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add export" SizeToContent="Height" Width="620" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True" ShowInTaskbar="False">
+    <StackPanel Margin="20">
+        <TextBlock Text="Add an export to the project" FontFamily="{StaticResource Font.Display}" FontSize="17" FontWeight="SemiBold" />
+        <TextBlock Text="The file is added to the chosen source as a supplementary export; objects in it replace the same objects from earlier files. The merge runs again afterwards."
+                   Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,4,0,16" />
+
+        <TextBlock Text="SOURCE" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+        <ComboBox x:Name="RoleBox" DisplayMemberPath="Label" Margin="0,0,0,14" />
+
+        <TextBlock Text="EXPORT FILE (.TXT)" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+        <Grid Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="PathBox" FontFamily="{StaticResource Font.Mono}" FontSize="12" />
+            <Button Grid.Column="1" Content="Browse…" Click="Browse_Click" Margin="8,0,0,0" />
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Add" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="Add_Click" Padding="18,7" Margin="0,0,8,0" />
+            <Button Content="Cancel" IsCancel="True" Padding="14,7" />
+        </StackPanel>
+    </StackPanel>
+</Window>

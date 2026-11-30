@@ -89,7 +89,7 @@
                 </Border>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource GhostButton}" Click="Merge_Click" Margin="0,0,4,0"
+                    <Button AutomationProperties.Name="Merge" Style="{StaticResource GhostButton}" Click="Merge_Click" Margin="0,0,4,0"
                             Visibility="{Binding HasProject, Converter={StaticResource BoolToVis}}"
                             ToolTip="Open this project in the three-way merge">
                         <StackPanel Orientation="Horizontal">
@@ -97,14 +97,14 @@
                             <TextBlock Text="Merge" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding NewProjectCommand}"
+                    <Button AutomationProperties.Name="New project" Style="{StaticResource GhostButton}" Command="{Binding NewProjectCommand}"
                             ToolTip="Save the current left/right choice as a merge project">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE710;" FontSize="14" VerticalAlignment="Center" />
                             <TextBlock Text="New project" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding OpenProjectCommand}" Margin="4,0,0,0">
+                    <Button AutomationProperties.Name="Open project" Style="{StaticResource GhostButton}" Command="{Binding OpenProjectCommand}" Margin="4,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
                             <TextBlock Text="Open project" Margin="8,0,0,0" VerticalAlignment="Center" />
@@ -148,18 +148,18 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox Text="{Binding LeftPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" FontSize="12" />
-                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Command="{Binding BrowseLeftFileCommand}"
+                        <Button AutomationProperties.Name="Choose left file" Grid.Column="1" Style="{StaticResource GhostButton}" Command="{Binding BrowseLeftFileCommand}"
                                 ToolTip="Choose an export file" Margin="4,0,0,0" Padding="8,6">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8E5;" />
                         </Button>
-                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" Command="{Binding BrowseLeftFolderCommand}"
+                        <Button AutomationProperties.Name="Choose left folder" Grid.Column="2" Style="{StaticResource GhostButton}" Command="{Binding BrowseLeftFolderCommand}"
                                 ToolTip="Choose a folder of exports" Padding="8,6">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B7;" />
                         </Button>
                     </Grid>
                 </StackPanel>
 
-                <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource GhostButton}" Command="{Binding SwapCommand}"
+                <Button AutomationProperties.Name="Swap left and right" Grid.Row="1" Grid.Column="1" Style="{StaticResource GhostButton}" Command="{Binding SwapCommand}"
                         VerticalAlignment="Bottom" Margin="10,0" Padding="9,6" ToolTip="Swap left and right">
                     <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8AB;" FontSize="14" />
                 </Button>
@@ -177,18 +177,18 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox Text="{Binding RightPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" FontSize="12" />
-                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Command="{Binding BrowseRightFileCommand}"
+                        <Button AutomationProperties.Name="Choose right file" Grid.Column="1" Style="{StaticResource GhostButton}" Command="{Binding BrowseRightFileCommand}"
                                 ToolTip="Choose an export file" Margin="4,0,0,0" Padding="8,6">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8E5;" />
                         </Button>
-                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" Command="{Binding BrowseRightFolderCommand}"
+                        <Button AutomationProperties.Name="Choose right folder" Grid.Column="2" Style="{StaticResource GhostButton}" Command="{Binding BrowseRightFolderCommand}"
                                 ToolTip="Choose a folder of exports" Padding="8,6">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B7;" />
                         </Button>
                     </Grid>
                 </StackPanel>
 
-                <Button Grid.Row="1" Grid.Column="3" Style="{StaticResource PrimaryButton}" Command="{Binding CompareCommand}"
+                <Button AutomationProperties.Name="Compare" Grid.Row="1" Grid.Column="3" Style="{StaticResource PrimaryButton}" Command="{Binding CompareCommand}"
                         VerticalAlignment="Bottom" Margin="14,0,0,0" Padding="18,8">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8F4;" FontSize="14" VerticalAlignment="Center" />
@@ -310,12 +310,12 @@
                         <TextBlock Text="{Binding DiffLeftCaption}" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="4,0,0,0" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                             <CheckBox Content="Ignore Version List" IsChecked="{Binding IgnoreVersionList}" VerticalAlignment="Center" Margin="0,0,14,0" />
-                            <Button Style="{StaticResource GhostButton}" Click="PrevDiff_Click" Padding="7,4" ToolTip="Previous difference (Shift+F7)">
+                            <Button AutomationProperties.Name="Previous difference" Style="{StaticResource GhostButton}" Click="PrevDiff_Click" Padding="7,4" ToolTip="Previous difference (Shift+F7)">
                                 <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE70E;" />
                             </Button>
                             <TextBlock x:Name="HunkLabel" MinWidth="70" TextAlignment="Center" VerticalAlignment="Center"
                                        FontFamily="{StaticResource Font.Mono}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
-                            <Button Style="{StaticResource GhostButton}" Click="NextDiff_Click" Padding="7,4" ToolTip="Next difference (F7)">
+                            <Button AutomationProperties.Name="Next difference" Style="{StaticResource GhostButton}" Click="NextDiff_Click" Padding="7,4" ToolTip="Next difference (F7)">
                                 <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE70D;" />
                             </Button>
                         </StackPanel>

@@ -14,8 +14,10 @@ MCP server so external agents (Claude Code, Copilot) can use the same tools.
   CP850 without loss, reference only existing symbols and is accepted per hunk by a human.
 - **AI providers:** Claude (default) and Grok, both behind `Microsoft.Extensions.AI`.
   Keys in Windows Credential Manager. Cloud AI is opt-in per project; every call is logged.
-- **finsql.exe** (NAV 2013–BC14) is used when present: export from DB, import + compile
-  into a dev database (always confirmed), compile errors linked to code and fed back to AI.
+- **No database access assumed.** Customer systems are mostly reachable only by TeamViewer or
+  remote desktop. The app works with the exports the user provides; when something is missing
+  it (and the AI) asks for exactly those objects with ready-to-paste Object Designer filters.
+  finsql.exe is an optional extra for local dev databases, not a requirement.
 - **Encoding:** CP850 is the default; writes reject characters CP850 cannot represent.
 - Not built: a general-purpose editor, git integration, debugger, C/AL→AL conversion.
 
@@ -34,7 +36,7 @@ the same CU — base mismatch is detected and a two-step merge is offered.
 | **0** ✅ | .NET 10, compare hashes, lossless C/AL parser | Corpus round-trips byte-exact with no unparsed lines |
 | **1** ✅ | Merge project file, project compare, 2-way semantic diff, read-only MCP | Changed-object list matches `Compare-NAVApplicationObject` — *open: NAV model tools not installed on the dev machine* |
 | **2** ✅ | Deterministic 3-way merge, ID collision detection + renumbering, export, report, base-mismatch detection | Real add-on → customer merge with ≥ 80 % auto-merged — *open: needs a real base / add-on / customer triple* |
-| 3 | finsql export / import / compile, errors linked to code | Merge result compiles on the dev database |
+| **3** ✅ | Remote workflow: partial exports, export requests, supplementary exports, pre-import check (finsql only optional, later) | No silent "deleted" for objects that were just not exported; result passes the pre-import check |
 | 4 | AI: C/AL knowledge pack, chat panel with project goal, conflict proposals, live MCP | Every bad proposal rejected; faster than fixing conflicts by hand |
 | 5 | Customize mode: multi-object change sets, inline AI edit, compile-error loop | Small customization from chat to compiled with review clicks only |
 | 6 | Rerun on new add-on version, two-step merge for differing CUs | — |
@@ -102,3 +104,25 @@ the same CU — base mismatch is detected and a two-step merge is offered.
   the Merges folder) parse cleanly, BRR auto-merges 89 % of objects changed on both sides.
 - Not verified yet: the 80 % gate on a real standard / add-on / customer triple, and the
   Alt+←/→ shortcuts (only the buttons were exercised by UI automation).
+
+## Phase 3 result (remote workflow)
+
+- Sources are **complete** (whole database: missing = deleted) or **partial** (default:
+  missing = not exported). In partial exports objects nobody changed drop out; objects the
+  merge cannot decide safely become **Needs export** with a reason, e.g. "changed by A, not
+  in the export of B", "standard object changed by A, missing in the base export".
+- **Export requests** per source: compressed Object Designer ID filters per type
+  (`5|21|41..43`), optional finsql lines, the reason per object.
+- **Supplementary exports**: several files per role (`AdditionalPaths`, later files win);
+  "Add export" in the merge window, drag & drop of a `.txt`, or MCP `add_export`.
+- **Pre-import check** instead of a compile: open conflicts, missing exports, parse errors,
+  duplicate objects, BEGIN/CASE/END balance (0 false alarms on 58,549 real code blocks),
+  references to objects in no export; plus import / compile / delete steps with ID filters
+  for exactly the changed objects. Also part of the HTML report.
+- **MCP**: `get_export_requests`, `add_export`, `check_import`. The server instructions tell
+  the AI never to guess missing objects but to ask the user for an export.
+- **UI**: project settings dialog (goal, direction, sources incl. complete/partial, rules),
+  "Needs export" chip and banner with the export request, add-export dialog, import check.
+  Icon buttons now carry accessible names.
+- Verified on a real case: BRR with half of the customer objects removed → exactly those 42
+  objects are requested from B; everything else merges as before.

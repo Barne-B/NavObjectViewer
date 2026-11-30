@@ -37,6 +37,9 @@ per-object files that re-import into C/SIDE byte-for-byte.
   "base → each side" diffs and one-click resolutions, ID collision renumbering, Version
   List merge, decisions saved for reruns, export of the importable result plus an HTML
   report.
+- **Works over remote desktop**: exports may be partial; objects the merge cannot decide
+  are listed as an export request with Object Designer filters, supplementary exports are
+  added to a source, and a pre-import check replaces the compile you cannot run.
 - **MCP server** in the same exe, so Claude Code, Copilot and other agents can read and
   compare huge exports without loading them (see below).
 
@@ -98,7 +101,8 @@ claude mcp add navobj -- "C:\path\to\NavObjectViewer.exe" --mcp
 Tools: `open_export`, `open_merge_project`, `list_sources`, `list_objects`,
 `get_object_outline`, `get_object_text` (by part, e.g. `["CODE","PostLines@12"]`),
 `get_procedure`, `search_code`, `compare_sources`, `diff_object`, `merge_project`,
-`list_merge_objects`, `get_merge_conflicts`. Output is paged and
+`list_merge_objects`, `get_merge_conflicts`, `get_export_requests`, `add_export`,
+`check_import`. Output is paged and
 windowed so a 243 MB export never lands in the model's context.
 
 ## Build / test / package

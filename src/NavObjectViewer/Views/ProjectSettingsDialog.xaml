@@ -1,0 +1,118 @@
+<Window x:Class="NavObjectViewer.Views.ProjectSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Merge project" Height="780" Width="900" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True" ShowInTaskbar="False">
+    <Window.Resources>
+        <DataTemplate x:Key="SourceRow">
+            <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding RoleName}" FontFamily="{StaticResource Font.Display}" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Accent}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Hint}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,6" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="220" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" ToolTip="Display name, e.g. 'NAV 2016 CU5 DE', 'CDO 7.02', 'Customer DB'" />
+                            <TextBox Grid.Column="1" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0"
+                                     FontFamily="{StaticResource Font.Mono}" FontSize="12" ToolTip="Export file or folder" />
+                            <Button Grid.Column="2" Style="{StaticResource GhostButton}" Click="BrowseFile_Click" Tag="{Binding}" Padding="8,6" Margin="4,0,0,0" ToolTip="Choose a file">
+                                <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8E5;" />
+                            </Button>
+                            <Button Grid.Column="3" Style="{StaticResource GhostButton}" Click="BrowseFolder_Click" Tag="{Binding}" Padding="8,6" ToolTip="Choose a folder">
+                                <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B7;" />
+                            </Button>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox Content="Complete export (whole database: a missing object was deleted)" IsChecked="{Binding Complete}" />
+                            <TextBlock Text="{Binding AdditionalInfo}" Foreground="{DynamicResource TextSecondary}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="20,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="Merge project" FontFamily="{StaticResource Font.Display}" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock x:Name="FileText" Foreground="{DynamicResource TextMuted}" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" Margin="0,2,0,14" />
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="260" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="NAME" Style="{StaticResource SectionLabel}" Margin="0,0,0,5" />
+                        <TextBox x:Name="NameBox" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="DIRECTION" Style="{StaticResource SectionLabel}" Margin="0,0,0,5" />
+                        <ComboBox x:Name="DirectionBox">
+                            <ComboBoxItem Content="Bring A into B (e.g. add-on into customer)" Tag="AIntoB" />
+                            <ComboBoxItem Content="Bring B into A (e.g. customer into new add-on)" Tag="BIntoA" />
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="GOAL — given to the AI and shown in the merge" Style="{StaticResource SectionLabel}" Margin="0,0,0,5" />
+                <TextBox x:Name="GoalBox" AcceptsReturn="True" TextWrapping="Wrap" Height="70" VerticalContentAlignment="Top" Margin="0,0,0,16"
+                         ToolTip="e.g. Merge CDO 7.02 into the customer database. Customer code wins in posting routines; keep all //BRR changes." />
+
+                <TextBlock Text="SOURCES" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                <ItemsControl x:Name="SourcesList" ItemTemplate="{StaticResource SourceRow}" />
+
+                <TextBlock Text="RULES" Style="{StaticResource SectionLabel}" Margin="0,10,0,6" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,10">
+                        <TextBlock Text="Version List tag for merged objects" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                        <TextBox x:Name="VersionTagBox" FontFamily="{StaticResource Font.Mono}" ToolTip="e.g. CDO7.02 — replaces an older CDO token" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="0,0,0,10">
+                        <TextBlock Text="Modification marker" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                        <TextBox x:Name="MarkerBox" FontFamily="{StaticResource Font.Mono}" ToolTip="e.g. //CDO7.02 (used by AI edits)" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1">
+                        <TextBlock Text="ID ranges of A (comma separated)" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                        <TextBox x:Name="RangesABox" FontFamily="{StaticResource Font.Mono}" ToolTip="e.g. 6175270..6175399, 6086200..6086299" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="2">
+                        <TextBlock Text="ID ranges of B (comma separated)" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                        <TextBox x:Name="RangesBBox" FontFamily="{StaticResource Font.Mono}" ToolTip="e.g. 50000..99999" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Save" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="Save_Click" Padding="20,7" Margin="0,0,8,0" />
+            <Button Content="Cancel" IsCancel="True" Padding="14,7" />
+        </StackPanel>
+    </Grid>
+</Window>

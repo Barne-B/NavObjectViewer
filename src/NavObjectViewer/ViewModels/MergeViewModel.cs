@@ -59,6 +59,7 @@ public partial class MergeViewModel : ObservableObject
         Chips =
         [
             new OutcomeChip(MergeOutcome.Conflict, "Conflict", true, RefreshView),
+            new OutcomeChip(MergeOutcome.NeedsExport, "Needs export", true, RefreshView),
             new OutcomeChip(MergeOutcome.Merged, "Merged", true, RefreshView),
             new OutcomeChip(MergeOutcome.FromOther, "From other", true, RefreshView),
             new OutcomeChip(MergeOutcome.Inserted, "Inserted", true, RefreshView),
@@ -96,6 +97,60 @@ public partial class MergeViewModel : ObservableObject
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private double _progress;
     [ObservableProperty] private bool _exportChangedOnly = true;
+    [ObservableProperty] private int _needsCount;
+    [ObservableProperty] private string _needsSummary = string.Empty;
+
+    public MergeProject? Project => _workspace.Project;
+
+    /// <summary>The project's roles with their labels, for the add-export dialog.</summary>
+    public IEnumerable<(SourceRole Role, string Label)> Roles()
+        => Enum.GetValues<SourceRole>().Select(r => (r, _workspace.Project?.Source(r) is { } s && s.Label.Length > 0 ? $"{r} · {s.Label}" : r.ToString()));
+
+    public string ExportRequestText()
+        => _run is null ? "Run the merge first." : ExportRequests.Format(_run, ExportRequests.Build(_run));
+
+    /// <summary>The source the most objects are needed from (preselected when adding an export).</summary>
+    public SourceRole? MostNeededRole()
+        => _run?.Needs.GroupBy(n => n.Role).OrderByDescending(g => g.Count()).Select(g => (SourceRole?)g.Key).FirstOrDefault();
+
+    public string ImportCheckText()
+        => _run is null ? "Run the merge first." : ImportCheck.Format(ImportCheck.Run(_run));
+
+    public async Task AddExportAsync(SourceRole role, string path)
+    {
+        IsBusy = true;
+        StatusText = $"Adding {Path.GetFileName(path)} to {role}…";
+        try
+        {
+            ExportSource s = await Task.Run(() => _workspace.AddExport(role, path));
+            StatusText = $"Added {Path.GetFileName(path)} to {role} ({s.Paths.Count} file(s)).";
+        }
+        catch (Exception ex)
+        {
+            Logging.Log("Merge.AddExport", ex);
+            StatusText = $"Could not add the export: {ex.Message}";
+            IsBusy = false;
+            return;
+        }
+        IsBusy = false;
+        await RunMergeAsync();
+    }
+
+    /// <summary>Save the edited project and load it again (sources may have changed).</summary>
+    public async Task SaveAndReloadProjectAsync(MergeProject project, string path)
+    {
+        try
+        {
+            project.Save(path);
+        }
+        catch (Exception ex)
+        {
+            Logging.Log("Merge.SaveProject", ex);
+            StatusText = $"Could not save the project: {ex.Message}";
+            return;
+        }
+        await LoadProjectAsync(path);
+    }
 
     public bool HasRun => _run is not null;
 
@@ -111,6 +166,7 @@ public partial class MergeViewModel : ObservableObject
         MergeOutcome.Inserted => "+",
         MergeOutcome.Deleted => "−",
         MergeOutcome.FromTarget => "·",
+        MergeOutcome.NeedsExport => "?",
         _ => "=",
     };
 
@@ -118,6 +174,7 @@ public partial class MergeViewModel : ObservableObject
     {
         MergeOutcome.FromOther => "From other",
         MergeOutcome.FromTarget => "From target",
+        MergeOutcome.NeedsExport => "Needs export",
         _ => o.ToString(),
     };
 
@@ -206,6 +263,12 @@ public partial class MergeViewModel : ObservableObject
             chip.Count = _run.Objects.Count(o => o.Outcome == chip.Outcome);
         int total = _run.Conflicts.Count();
         ConflictSummary = total == 0 ? "No conflicts" : $"{_run.OpenConflicts} of {total} conflicts open";
+        NeedsCount = _run.Needs.Count();
+        NeedsSummary = NeedsCount == 0
+            ? string.Empty
+            : $"{NeedsCount} object(s) can only be merged once they are exported: "
+              + string.Join(", ", _run.Needs.GroupBy(n => n.Role).Select(g => $"{g.Count()} from {g.Key}"))
+              + ". The export request lists the Object Designer filters.";
         StatusText = $"{_run.Objects.Count:N0} objects · auto-merged {_run.AutoMergeRate:P0} of the objects both sides changed · {ConflictSummary}";
     }
 
@@ -237,7 +300,8 @@ public partial class MergeViewModel : ObservableObject
 
         ObjectMerge om = row.Model;
         ObjectHeader = $"{om.Key} {om.Name} — {OutcomeText(om.Outcome)}";
-        ObjectNotes = string.Join("   ·   ", om.Notes.Concat(om.MergedParts.Take(6).Select(p => "merged " + p)));
+        ObjectNotes = string.Join("   ·   ", om.Needs.Select(n => $"needs export from {n.Role}: {n.Reason}")
+            .Concat(om.Notes).Concat(om.MergedParts.Take(6).Select(p => "merged " + p)));
         Items.Add(new MergeItemViewModel(null, "Whole object: target → result"));
         foreach (MergeConflict c in om.Conflicts)
             Items.Add(new MergeItemViewModel(c, $"{c.Kind}   ·   {(c.Path.Length == 0 ? "whole object" : c.Path)}{(c.HunkCount > 1 ? $"   ·   {c.HunkCount} hunks" : "")}"));
@@ -252,6 +316,18 @@ public partial class MergeViewModel : ObservableObject
             return;
 
         ObjectMerge om = SelectedRow.Model;
+        if (item.Conflict is null && om.Outcome == MergeOutcome.NeedsExport)
+        {
+            string b = om.Base is null ? string.Empty : ObjectReader.ReadText(om.Base);
+            string other = om.Other is null ? string.Empty : ObjectReader.ReadText(om.Other);
+            UpperCaption = $"Base  →  {OtherLabel} (other) — the target's version is needed to merge";
+            UpperDiff = LineDiff.SideBySide(b.TrimEnd(), other.TrimEnd());
+            LowerCaption = string.Empty;
+            LowerDiff = null;
+            ResultText = string.Empty;
+            return;
+        }
+
         if (item.Conflict is null)
         {
             string target = om.Target is null ? string.Empty : ObjectReader.ReadText(om.Target);

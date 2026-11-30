@@ -9,7 +9,8 @@
         Background="{DynamicResource WindowBg}"
         Foreground="{DynamicResource TextPrimary}"
         FontFamily="{StaticResource Font.UI}" FontSize="13"
-        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal"
+        AllowDrop="True" Drop="Window_Drop">
 
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVis" />
@@ -36,6 +37,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Outcome}" Value="Deleted">
                     <Setter Property="Foreground" Value="{DynamicResource DiffRemoved}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Outcome}" Value="NeedsExport">
+                    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -90,26 +94,51 @@
                 </Border>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding OpenProjectCommand}">
+                    <Button AutomationProperties.Name="New project" Style="{StaticResource GhostButton}" Click="NewProject_Click" ToolTip="Create a merge project">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
-                            <TextBlock Text="Open project" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE710;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="New" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding RunMergeCommand}" Margin="4,0,0,0" ToolTip="Run the merge again">
+                    <Button AutomationProperties.Name="Open project" Style="{StaticResource GhostButton}" Command="{Binding OpenProjectCommand}" Margin="4,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="Open" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Project settings" Style="{StaticResource GhostButton}" Click="ProjectSettings_Click" Margin="4,0,0,0" ToolTip="Goal, direction, sources and rules">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE713;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="Project" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Add export" Style="{StaticResource GhostButton}" Click="AddExport_Click" Margin="4,0,0,0" ToolTip="Add a (supplementary) export to a source — or drop a .txt on the window">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B5;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="Add export" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Rerun merge" Style="{StaticResource GhostButton}" Command="{Binding RunMergeCommand}" Margin="4,0,0,0" ToolTip="Run the merge again">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE72C;" FontSize="14" VerticalAlignment="Center" />
                             <TextBlock Text="Rerun" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding SaveDecisionsCommand}" Margin="4,0,0,0"
+                    <Button AutomationProperties.Name="Save decisions" Style="{StaticResource GhostButton}" Command="{Binding SaveDecisionsCommand}" Margin="4,0,0,0"
                             ToolTip="Store all decisions in the project file; a rerun applies them again">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE74E;" FontSize="14" VerticalAlignment="Center" />
                             <TextBlock Text="Save decisions" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding OpenReportCommand}" Margin="4,0,0,0">
+                    <Button AutomationProperties.Name="Import check" Style="{StaticResource GhostButton}" Click="ImportCheck_Click" Margin="4,0,0,0"
+                            ToolTip="Pre-import check and import / compile steps (no database needed)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE9D5;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="Import check" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Report" Style="{StaticResource GhostButton}" Command="{Binding OpenReportCommand}" Margin="4,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE9F9;" FontSize="14" VerticalAlignment="Center" />
                             <TextBlock Text="Report" Margin="8,0,0,0" VerticalAlignment="Center" />
@@ -117,7 +146,7 @@
                     </Button>
                     <CheckBox Content="Changed only" IsChecked="{Binding ExportChangedOnly}" VerticalAlignment="Center" Margin="14,0,10,0"
                               ToolTip="Export only what has to be imported into the target database" />
-                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding ExportCommand}" Padding="16,8">
+                    <Button AutomationProperties.Name="Export result" Style="{StaticResource PrimaryButton}" Command="{Binding ExportCommand}" Padding="16,8">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xEDE1;" FontSize="14" VerticalAlignment="Center" />
                             <TextBlock Text="Export result" Margin="8,0,0,0" VerticalAlignment="Center" />
@@ -127,8 +156,26 @@
             </Grid>
         </Border>
 
-        <!-- ============ Warnings ============ -->
-        <ItemsControl Grid.Row="1" ItemsSource="{Binding Warnings}" Margin="14,12,14,0"
+        <!-- ============ Warnings and export requests ============ -->
+        <StackPanel Grid.Row="1" Margin="14,12,14,0">
+        <Border Background="{DynamicResource Sel}" BorderBrush="{DynamicResource Accent}" BorderThickness="3,0,0,0"
+                CornerRadius="6" Padding="12,7" Margin="0,0,0,6"
+                Visibility="{Binding NeedsCount, Converter={StaticResource CountToVis}, ConverterParameter=invert}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE896;" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBlock Grid.Column="1" Text="{Binding NeedsSummary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0">
+                    <Button Content="Export request…" Click="ExportRequest_Click" Margin="0,0,6,0" />
+                    <Button Content="Add export…" Style="{StaticResource PrimaryButton}" Click="AddExport_Click" Padding="12,5" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Warnings}"
                       Visibility="{Binding Warnings.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -143,6 +190,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </StackPanel>
 
         <!-- ============ Content ============ -->
         <Grid Grid.Row="2" Margin="14,12,14,10">
@@ -202,7 +250,7 @@
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="82" ElementStyle="{StaticResource MonoCell}" />
                             <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="*" MinWidth="140" />
-                            <DataGridTextColumn Header="OUTCOME" Binding="{Binding OutcomeLabel}" Width="100" />
+                            <DataGridTextColumn Header="OUTCOME" Binding="{Binding OutcomeLabel}" Width="116" />
                             <DataGridTextColumn Header="OPEN" Binding="{Binding ConflictInfo}" Width="76" ElementStyle="{StaticResource MonoCell}" />
                         </DataGrid.Columns>
                     </DataGrid>
@@ -247,12 +295,12 @@
                     <Grid Grid.Row="3" Margin="0,0,0,4">
                         <TextBlock Text="{Binding UpperCaption}" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="4,0,0,0" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Style="{StaticResource GhostButton}" Click="PrevDiff_Click" Padding="7,3" ToolTip="Previous difference (Shift+F7)">
+                            <Button AutomationProperties.Name="Previous difference" Style="{StaticResource GhostButton}" Click="PrevDiff_Click" Padding="7,3" ToolTip="Previous difference (Shift+F7)">
                                 <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE70E;" />
                             </Button>
                             <TextBlock x:Name="HunkLabel" MinWidth="64" TextAlignment="Center" VerticalAlignment="Center"
                                        FontFamily="{StaticResource Font.Mono}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
-                            <Button Style="{StaticResource GhostButton}" Click="NextDiff_Click" Padding="7,3" ToolTip="Next difference (F7)">
+                            <Button AutomationProperties.Name="Next difference" Style="{StaticResource GhostButton}" Click="NextDiff_Click" Padding="7,3" ToolTip="Next difference (F7)">
                                 <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE70D;" />
                             </Button>
                         </StackPanel>

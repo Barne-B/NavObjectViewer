@@ -61,27 +61,27 @@
                             Padding="9,7" Margin="0,0,6,0">
                         <TextBlock x:Name="ThemeGlyph" FontFamily="{StaticResource Font.Icon}" FontSize="15" VerticalAlignment="Center" />
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Click="Merge_Click" Margin="0,0,4,0"
+                    <Button AutomationProperties.Name="Merge" Style="{StaticResource GhostButton}" Click="Merge_Click" Margin="0,0,4,0"
                             ToolTip="Three-way merge of a merge project (base, A, B)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xEA3C;" FontSize="15" VerticalAlignment="Center" />
                             <TextBlock Text="Merge" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Click="Compare_Click" Margin="0,0,4,0"
+                    <Button AutomationProperties.Name="Compare" Style="{StaticResource GhostButton}" Click="Compare_Click" Margin="0,0,4,0"
                             ToolTip="Compare two exports or open a merge project">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8F4;" FontSize="15" VerticalAlignment="Center" />
                             <TextBlock Text="Compare" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding OpenFileCommand}">
+                    <Button AutomationProperties.Name="Open file" Style="{StaticResource GhostButton}" Command="{Binding OpenFileCommand}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8E5;" FontSize="15" VerticalAlignment="Center" />
                             <TextBlock Text="Open File" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource GhostButton}" Command="{Binding OpenFolderCommand}" Margin="4,0,0,0">
+                    <Button AutomationProperties.Name="Open folder" Style="{StaticResource GhostButton}" Command="{Binding OpenFolderCommand}" Margin="4,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8B7;" FontSize="15" VerticalAlignment="Center" />
                             <TextBlock Text="Open Folder" Margin="8,0,0,0" VerticalAlignment="Center" />
