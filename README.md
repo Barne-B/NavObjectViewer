@@ -26,6 +26,14 @@ per-object files that re-import into C/SIDE byte-for-byte.
   per object (`COD80040.txt`, `TAB50000.txt`, …) grouped into per-type subfolders.
 - Robust to the real data's quirks, e.g. the bracketed header
   `OBJECT [Report 50014 … ]` (flagged with ⚠ in the grid).
+- **Compare** two exports (files or folders) object by object — Changed / Only left /
+  Only right / Metadata only / Identical — with a **semantic diff** per object: which
+  fields, controls, actions, procedures and properties were added, removed or changed,
+  shown side by side (F7 / Shift+F7 jump between differences).
+- **Merge projects** (`*.navmerge`): base / A / B sources (e.g. standard NAV, add-on,
+  customer database), the merge goal, direction and rules in one file.
+- **MCP server** in the same exe, so Claude Code, Copilot and other agents can read and
+  compare huge exports without loading them (see below).
 
 ## Project layout
 
@@ -35,9 +43,12 @@ src/NavObjectViewer.Core/   parser + exporter + search (no UI, unit-tested)
   Services/                 ObjectIndexer, ObjectReader, ObjectExporter,
                             FullTextSearch, IndexCache, ObjectHasher, Encodings (CP850)
   Model/                    CalParser: lossless C/AL tree (sections, fields,
-                            controls, procedures ...) for diff and merge
-src/NavObjectViewer/        WPF app (MVVM), AvalonEdit viewer
-tests/NavObjectViewer.Tests xUnit tests (indexer, exporter round-trip, search, cache)
+                            controls, actions, procedures ...) for diff and merge
+  Compare/                  ProjectComparer, SemanticDiff, LineDiff
+  Projects/                 MergeProject (*.navmerge), Workspace (open sources)
+src/NavObjectViewer.Mcp/    MCP tools + stdio host (no UI)
+src/NavObjectViewer/        WPF app (MVVM), AvalonEdit viewer, compare window
+tests/NavObjectViewer.Tests xUnit tests (parser, compare, MCP tools, indexer, export, ...)
 ```
 
 ## Requirements
@@ -56,11 +67,32 @@ src\NavObjectViewer\bin\Release\net10.0-windows\win-x64\publish\NavObjectViewer.
 Then **Open File…** (your combined `.txt`) or **Open Folder…** (a folder of `.txt`
 exports), filter/search, tick objects, and **Export selected…**.
 
-You can also open a file directly:
+You can also open things directly:
 
 ```
 NavObjectViewer.exe "path\to\export.txt"
+NavObjectViewer.exe --compare "path\to\old.txt" "path\to\new.txt"
+NavObjectViewer.exe "path\to\project.navmerge"
 ```
+
+### MCP server
+
+The same exe runs as a read-only MCP server over stdio:
+
+```
+NavObjectViewer.exe --mcp [--project "C:\merges\x.navmerge"] [--open "C:\exports\base.txt=base"]...
+```
+
+Register it with Claude Code:
+
+```
+claude mcp add navobj -- "C:\path\to\NavObjectViewer.exe" --mcp
+```
+
+Tools: `open_export`, `open_merge_project`, `list_sources`, `list_objects`,
+`get_object_outline`, `get_object_text` (by part, e.g. `["CODE","PostLines@12"]`),
+`get_procedure`, `search_code`, `compare_sources`, `diff_object`. Output is paged and
+windowed so a 243 MB export never lands in the model's context.
 
 ## Build / test / package
 

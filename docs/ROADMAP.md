@@ -32,7 +32,7 @@ the same CU — base mismatch is detected and a two-step merge is offered.
 | Phase | Content | Gate |
 |---|---|---|
 | **0** ✅ | .NET 10, compare hashes, lossless C/AL parser | Corpus round-trips byte-exact with no unparsed lines |
-| 1 | Merge project file, project compare, 2-way semantic diff, read-only MCP | Changed-object list matches `Compare-NAVApplicationObject` |
+| **1** ✅ | Merge project file, project compare, 2-way semantic diff, read-only MCP | Changed-object list matches `Compare-NAVApplicationObject` — *open: NAV model tools not installed on the dev machine* |
 | 2 | Deterministic 3-way merge, ID collision detection + renumbering, export, report, base-mismatch detection | Real add-on → customer merge with ≥ 80 % auto-merged |
 | 3 | finsql export / import / compile, errors linked to code | Merge result compiles on the dev database |
 | 4 | AI: C/AL knowledge pack, chat panel with project goal, conflict proposals, live MCP | Every bad proposal rejected; faster than fixing conflicts by hand |
@@ -52,6 +52,22 @@ the same CU — base mismatch is detected and a two-step merge is offered.
 - Corpus gate: set `NAVOBJ_CORPUS` to export files/folders (`;`-separated) and run the
   tests. Last run: 15,089 files, 26,657 objects, 844 MB — all byte-exact, no unparsed
   lines, all content hashes verified. Real exports never go into the repo.
-- Known limits: element properties are not yet split (an element is one node);
-  page ActionList and classic report SECTIONS stay inside their property/element.
-  Both are planned for Phase 1 (semantic diff).
+- Known limits: properties inside an element (a field's CaptionML, a control's
+  SourceExpr) are not split — a changed element is diffed line by line. Classic
+  (pre-2013) report SECTIONS stay inside their data item element.
+
+## Phase 1 result
+
+- Parser: page `ActionList=ACTIONS` is split into one element per action; table fields
+  carry their name.
+- `ProjectComparer` (object level, via the hashes) and `SemanticDiff` (node level,
+  matched by key; Date/Time/Modified ignored, Version List optional, reordered children
+  detected) plus `LineDiff` (DiffPlex) for side-by-side and unified output.
+- `MergeProject` (`*.navmerge`, JSON) and `Workspace` (open sources by alias).
+- MCP: `NavObjectViewer.exe --mcp` hosts 10 read-only tools (`NavObjectViewer.Mcp`),
+  verified end to end over stdio against a real CDO merge pair.
+- UI: Compare window (main window → Compare, `--compare left right`, or open a
+  `.navmerge`): status chips with counts, id/name/type filter, semantic change list,
+  synchronized side-by-side diff with C/AL highlighting, real line numbers and F7
+  navigation; dark and light theme.
+- Not yet: editing the project's goal/rules in the UI (edit the JSON for now).

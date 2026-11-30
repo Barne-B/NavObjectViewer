@@ -27,6 +27,15 @@
     <SolidColorBrush x:Key="EditorFg" Color="#E8EDF4" />
     <SolidColorBrush x:Key="EditorLineNr" Color="#4C5563" />
 
+    <!-- Diff: blue = added, orange = removed, violet = changed (colour-blind safe; every state also has a glyph). -->
+    <SolidColorBrush x:Key="DiffAdded" Color="#58A6FF" />
+    <SolidColorBrush x:Key="DiffRemoved" Color="#E8903B" />
+    <SolidColorBrush x:Key="DiffChanged" Color="#A78BFA" />
+    <SolidColorBrush x:Key="DiffAddedBg" Color="#2E1F6FEB" />
+    <SolidColorBrush x:Key="DiffRemovedBg" Color="#2ED9822B" />
+    <SolidColorBrush x:Key="DiffChangedBg" Color="#2E8B5CF6" />
+    <SolidColorBrush x:Key="DiffEmptyBg" Color="#0DFFFFFF" />
+
     <LinearGradientBrush x:Key="WindowBg" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#12161F" Offset="0" />
         <GradientStop Color="#0C0F15" Offset="0.55" />

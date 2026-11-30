@@ -119,6 +119,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private int _checkedCount;
     [ObservableProperty] private string _sourceLabel = string.Empty;
 
+    /// <summary>Path of the loaded file or folder (pre-fills the compare window).</summary>
+    public string? CurrentPath { get; private set; }
+
     // ---- Search inputs -----------------------------------------------------
     [ObservableProperty] private string _searchQuery = string.Empty;
     [ObservableProperty] private bool _searchIgnoreCase = true;
@@ -182,6 +185,7 @@ public partial class MainViewModel : ObservableObject
             });
 
             PopulateRows(objects);
+            CurrentPath = path;
             SourceLabel = isFolder ? $"Folder: {path}" : $"File: {Path.GetFileName(path)}";
             StatusText = $"Indexed {objects.Count:N0} objects.";
         }

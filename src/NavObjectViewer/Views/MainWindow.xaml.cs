@@ -1,25 +1,17 @@
 using System.ComponentModel;
 using System.IO;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using System.Xml;
 using ICSharpCode.AvalonEdit.Highlighting;
-using ICSharpCode.AvalonEdit.Highlighting.Xshd;
 using NavObjectViewer.ViewModels;
 
 namespace NavObjectViewer.Views;
 
 public partial class MainWindow : Window
 {
-    // Beyond these sizes, C/AL highlighting + no-wrap layout gets pathological
-    // (e.g. a Report's RDLDATA is one multi-MB base64 line), so we render plainly.
-    private const int LargeTextThreshold = 1_000_000;
-    private const int LongLineThreshold = 5_000;
-
     // Segoe Fluent Icons glyphs.
     private static readonly string GlyphSun = char.ConvertFromUtf32(0xE706);   // shown in dark theme (click → light)
     private static readonly string GlyphMoon = char.ConvertFromUtf32(0xE708);  // shown in light theme (click → dark)
@@ -88,13 +80,27 @@ public partial class MainWindow : Window
     }
 
     // Command-line auto-open: NavObjectViewer.exe "<path>" [--select-first] [--select-largest] [--search <term>]
+    //   NavObjectViewer.exe project.navmerge | --compare "<left>" "<right>"
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         string[] cli = Environment.GetCommandLineArgs();
         if (cli.Length < 2)
             return;
 
+        int ci = Array.IndexOf(cli, "--compare");
+        if (ci >= 0 && ci + 2 < cli.Length)
+        {
+            new CompareWindow(cli[ci + 1], rightPath: cli[ci + 2]) { Owner = this }.Show();
+            return;
+        }
+
         string path = cli[1];
+        if (path.EndsWith(Core.Projects.MergeProject.Extension, StringComparison.OrdinalIgnoreCase) && File.Exists(path))
+        {
+            new CompareWindow(projectPath: path) { Owner = this }.Show();
+            return;
+        }
+
         try
         {
             if (Directory.Exists(path))
@@ -129,16 +135,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            string resource = ThemeManager.Current == ThemeManager.Mode.Light
-                ? "NavObjectViewer.Highlighting.CAL.Light.xshd"
-                : "NavObjectViewer.Highlighting.CAL.xshd";
-
-            using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource);
-            if (stream is null)
-                return;
-
-            using XmlReader reader = XmlReader.Create(stream);
-            _calHighlighting = HighlightingLoader.Load(reader, HighlightingManager.Instance);
+            _calHighlighting = CalHighlighting.Current;
             Editor.SyntaxHighlighting = _calHighlighting;
         }
         catch
@@ -153,7 +150,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            bool heavy = text.Length > LargeTextThreshold || HasLongLine(text, LongLineThreshold);
+            bool heavy = CalHighlighting.IsHeavy(text);
             Editor.SyntaxHighlighting = heavy ? null : _calHighlighting;
             Editor.WordWrap = heavy;
             Editor.Text = text;
@@ -170,19 +167,6 @@ public partial class MainWindow : Window
             }
             catch { /* give up on the viewer, but never crash */ }
         }
-    }
-
-    private static bool HasLongLine(string text, int threshold)
-    {
-        int run = 0;
-        foreach (char c in text)
-        {
-            if (c == '\n')
-                run = 0;
-            else if (++run > threshold)
-                return true;
-        }
-        return false;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -208,6 +192,9 @@ public partial class MainWindow : Window
                 break;
         }
     }
+
+    private void Compare_Click(object sender, RoutedEventArgs e)
+        => new CompareWindow(_vm.CurrentPath) { Owner = this }.Show();
 
     private void ExportButton_Click(object sender, RoutedEventArgs e)
     {
