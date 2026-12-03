@@ -58,7 +58,7 @@ public static class MergeOutput
             return false;
         if (om.Target is null)
             return true;
-        byte[] target = ObjectReader.ReadBytes(om.Target);
+        byte[] target = ObjectReader.ReadExportBytes(om.Target);
         return !Trim(target).SequenceEqual(Trim(om.Result));
 
         static ReadOnlySpan<byte> Trim(byte[] b)

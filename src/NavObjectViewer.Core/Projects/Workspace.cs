@@ -36,7 +36,7 @@ public sealed class ExportSource
 
     public NavObject? Find(NavObjectType type, int id) => _byKey.GetValueOrDefault((type, id));
 
-    public CalObject Parse(NavObject obj) => CalParser.Parse(ObjectReader.ReadBytes(obj));
+    public CalObject Parse(NavObject obj) => CalParser.Parse(ObjectReader.ReadExportBytes(obj));
 
     /// <summary>Index a file (using the index cache) or a folder of *.txt exports.</summary>
     public static ExportSource Load(string alias, string path, IProgress<double>? progress = null, CancellationToken ct = default)

@@ -24,6 +24,10 @@ per-object files that re-import into C/SIDE byte-for-byte.
   the left to just the objects a search found, so you can then select/export them.
 - **Export** ticked objects as a single combined `.txt`, or one `<Prefix><Id>.txt`
   per object (`COD80040.txt`, `TAB50000.txt`, …) grouped into per-type subfolders.
+- **Binary `.fob` files** (NAV 2013+) — opened like text exports. Each object shows its
+  properties and the C/AL code of every trigger and function. The code is decoded from the
+  runtime metadata stored in the `.fob`. Objects can be exported as text for reading and
+  diffing.
 - Robust to the real data's quirks, e.g. the bracketed header
   `OBJECT [Report 50014 … ]` (flagged with ⚠ in the grid).
 - **Compare** two exports (files or folders) object by object — Changed / Only left /
@@ -59,17 +63,19 @@ per-object files that re-import into C/SIDE byte-for-byte.
 src/NavObjectViewer.Core/   parser + exporter + search (no UI, unit-tested)
   Models/                   NavObject, NavObjectType
   Services/                 ObjectIndexer, ObjectReader, ObjectExporter,
-                            FullTextSearch, IndexCache, ObjectHasher, Encodings (CP850)
+                            FullTextSearch, IndexCache, ObjectHasher, Encodings (CP850),
+                            FobReader / FobText (.fob support)
   Model/                    CalParser: lossless C/AL tree (sections, fields,
                             controls, actions, procedures ...) for diff and merge
   Compare/                  ProjectComparer, SemanticDiff, LineDiff
   Projects/                 MergeProject (*.navmerge), Workspace (open sources)
   Merge/                    ProjectMerger, ObjectMerger, TextMerge3, Renumber, MergeOutput
-src/NavObjectViewer.Mcp/    MCP tools + stdio host (no UI)
+  Customize/                ChangeSession, ChangeCheck, SymbolCheck, FinSql, Templates
+src/NavObjectViewer.Mcp/    MCP tools, stdio host, live pipe host (no UI)
 src/NavObjectViewer.Ai/     Claude / Grok clients, C/AL knowledge pack, chat session,
-                            conflict proposer, key store, call log (no UI)
-src/NavObjectViewer/        WPF app (MVVM), AvalonEdit viewer, compare window
-tests/NavObjectViewer.Tests xUnit tests (parser, compare, MCP tools, indexer, export, ...)
+                            conflict proposer, inline editor, key store, call log (no UI)
+src/NavObjectViewer/        WPF app (MVVM), AvalonEdit viewer, compare / merge / customize windows
+tests/NavObjectViewer.Tests xUnit tests (parser, compare, merge, customize, MCP tools, .fob, ...)
 ```
 
 ## Requirements
@@ -137,6 +143,14 @@ dotnet publish src/NavObjectViewer/NavObjectViewer.csproj -c Release -r win-x64 
 ```
 
 ## Notes
+
+- **`.fob` limits:** the compiled object BLOB is an undocumented binary format. Text from a
+  `.fob` therefore covers the object properties, triggers and functions (signatures and
+  code). It does not include variable declarations, IDs, fields, controls or other
+  properties, so it **cannot be imported into C/SIDE**.
+- **No `.fob` writing:** a `.fob` carries a 16-byte checksum that C/SIDE verifies on import
+  and that cannot be reproduced outside C/SIDE, so new `.fob` files must be exported from
+  C/SIDE (Object Designer or `finsql.exe command=exportobjects`).
 
 - The first index of a file is cached under
   `%LOCALAPPDATA%\NavObjectViewer\cache`, keyed by size + last-write time, so

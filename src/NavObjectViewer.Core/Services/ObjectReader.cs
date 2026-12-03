@@ -30,7 +30,17 @@ public static class ObjectReader
         return total == bytes.Length ? bytes : bytes[..total];
     }
 
-    /// <summary>Read an object's text decoded as CP850, for viewing.</summary>
+    /// <summary>
+    /// Read an object's text for viewing: CP850-decoded source for text exports,
+    /// or the decoded C/AL view (<see cref="FobText"/>) for .fob objects.
+    /// </summary>
     public static string ReadText(NavObject obj)
-        => Encodings.Nav.GetString(ReadBytes(obj));
+        => obj.IsFob ? FobText.Build(obj) : Encodings.Nav.GetString(ReadBytes(obj));
+
+    /// <summary>
+    /// Read an object as text-export bytes (CP850): the original bytes for text exports,
+    /// the decoded C/AL view for .fob objects. Use this wherever the bytes are parsed.
+    /// </summary>
+    public static byte[] ReadExportBytes(NavObject obj)
+        => obj.IsFob ? Encodings.Nav.GetBytes(FobText.Build(obj)) : ReadBytes(obj);
 }

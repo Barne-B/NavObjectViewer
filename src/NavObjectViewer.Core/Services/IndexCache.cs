@@ -13,7 +13,7 @@ namespace NavObjectViewer.Core.Services;
 /// </summary>
 public static class IndexCache
 {
-    private const int FormatVersion = 2; // 2: ContentHash / CompareHash
+    private const int FormatVersion = 3; // 3: .fob layout and compare hashes (2 had only the .fob layout)
 
     // NOTE: do NOT ignore default values here — the first object in every export has
     // StartOffset == 0, and omitting it would make deserialization fail the `required`

@@ -13,15 +13,25 @@ public partial class ExportViewModel : ObservableObject
 {
     private readonly ObjectExporter _exporter = new();
     private readonly IReadOnlyList<NavObject> _objects;
+    private readonly int _fobObjectCount;
 
     public ExportViewModel(IReadOnlyList<NavObject> objects)
     {
         _objects = objects;
         _objectCount = objects.Count;
+        _fobObjectCount = objects.Count(o => o.IsFob);
     }
+
+    /// <summary>Hint shown when the selection contains objects read from a .fob.</summary>
+    public string FobHint => _fobObjectCount > 0
+        ? $"{_fobObjectCount:N0} object(s) come from a .fob: they are written as decoded code (triggers and functions only) and cannot be re-imported into C/SIDE."
+        : string.Empty;
+
+    public bool HasFobHint => FobHint.Length > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCombined))]
+    [NotifyPropertyChangedFor(nameof(IsPerObject))]
     private ExportMode _mode = ExportMode.Combined;
 
     [ObservableProperty] private string _outputPath = string.Empty;
@@ -32,6 +42,7 @@ public partial class ExportViewModel : ObservableObject
     [ObservableProperty] private double _progress;
 
     public bool IsCombined => Mode == ExportMode.Combined;
+    public bool IsPerObject => Mode == ExportMode.PerObject;
 
     partial void OnModeChanged(ExportMode value) => OutputPath = string.Empty;
 
@@ -81,13 +92,15 @@ public partial class ExportViewModel : ObservableObject
 
         try
         {
-            ExportResult result = await Task.Run(() => mode == ExportMode.Combined
-                ? _exporter.ExportCombined(_objects, path, progress)
-                : _exporter.ExportPerObject(_objects, path, group, progress));
+            ExportResult result = await Task.Run(() => mode switch
+            {
+                ExportMode.Combined => _exporter.ExportCombined(_objects, path, progress),
+                _ => _exporter.ExportPerObject(_objects, path, group, progress),
+            });
 
-            string summary = mode == ExportMode.Combined
-                ? $"Wrote {result.ObjectCount:N0} objects to:\n{result.OutputPath}"
-                : $"Wrote {result.FileCount:N0} files ({result.ObjectCount:N0} objects) under:\n{result.OutputPath}";
+            string summary = mode == ExportMode.PerObject
+                ? $"Wrote {result.FileCount:N0} files ({result.ObjectCount:N0} objects) under:\n{result.OutputPath}"
+                : $"Wrote {result.ObjectCount:N0} objects to:\n{result.OutputPath}";
 
             if (result.Warnings.Count > 0)
                 summary += $"\n\n{result.Warnings.Count} warning(s):\n - " + string.Join("\n - ", result.Warnings.Take(20));

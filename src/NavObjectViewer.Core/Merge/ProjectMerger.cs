@@ -552,7 +552,7 @@ public static class ProjectMerger
 
     private static bool Equal(NavObject x, NavObject y) => x.CompareHash.Length > 0 && x.CompareHash == y.CompareHash;
 
-    private static byte[] Raw(ExportSource source, NavObject o) => ObjectReader.ReadBytes(o);
+    private static byte[] Raw(ExportSource source, NavObject o) => ObjectReader.ReadExportBytes(o);
 
     private static void Set(ObjectMerge om, MergeOutcome outcome, byte[]? result)
     {
