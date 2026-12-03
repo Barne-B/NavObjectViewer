@@ -25,7 +25,16 @@ public partial class App : Application
             args.SetObserved();
         };
 
+        // MCP clients started with --mcp attach to the project window the user works in.
+        LiveMcp.Start();
+
         base.OnStartup(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        LiveMcp.StopAsync().GetAwaiter().GetResult();
+        base.OnExit(e);
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

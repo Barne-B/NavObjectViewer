@@ -26,6 +26,7 @@ public sealed class SideBySideDiffView : Grid
     private List<int> _hunks = [];
     private int _currentHunk = -1;
     private bool _syncing;
+    private int _jumps;
 
     public SideBySideDiffView()
     {
@@ -45,6 +46,12 @@ public sealed class SideBySideDiffView : Grid
 
         _left.Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => Sync(_left, _right);
         _right.Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => Sync(_right, _left);
+
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && _currentHunk >= 0)
+                Dispatcher.BeginInvoke(() => GoToHunk(_currentHunk), System.Windows.Threading.DispatcherPriority.Loaded);
+        };
 
         ThemeManager.Changed += OnThemeChanged;
         Unloaded += (_, _) => ThemeManager.Changed -= OnThemeChanged;
@@ -71,10 +78,29 @@ public sealed class SideBySideDiffView : Grid
             return;
         _currentHunk = Math.Clamp(index, 0, _hunks.Count - 1);
         int line = _hunks[_currentHunk] + 1;
-        _left.Editor.ScrollTo(line, 1);
         _left.Editor.TextArea.Caret.Line = line;
         _right.Editor.TextArea.Caret.Line = line;
+        // scroll events arrive after layout with stale offsets, so pane sync pauses until the jump has settled
+        _jumps++;
+        ScrollBoth(line);
+        Dispatcher.BeginInvoke(() => ScrollBoth(line), System.Windows.Threading.DispatcherPriority.ContextIdle);
+        Dispatcher.BeginInvoke(() =>
+        {
+            ScrollBoth(line);
+            _jumps--;
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         HunkChanged?.Invoke(_currentHunk + 1, _hunks.Count);
+    }
+
+    private void ScrollBoth(int line)
+    {
+        // both panes have the same line count, so one offset fits both
+        double top = _left.Editor.TextArea.TextView.GetVisualTopByDocumentLine(line);
+        double offset = Math.Max(0, top - _left.Editor.ViewportHeight / 3);
+        _syncing = true;
+        _left.Editor.ScrollToVerticalOffset(offset);
+        _right.Editor.ScrollToVerticalOffset(offset);
+        _syncing = false;
     }
 
     private void Render()
@@ -106,7 +132,7 @@ public sealed class SideBySideDiffView : Grid
 
     private void Sync(Pane from, Pane to)
     {
-        if (_syncing)
+        if (_syncing || _jumps > 0)
             return;
         _syncing = true;
         to.Editor.ScrollToVerticalOffset(from.Editor.VerticalOffset);

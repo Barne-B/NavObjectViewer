@@ -2,7 +2,10 @@ using System.ComponentModel;
 using System.Text;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 using NavObjectViewer.Core.Compare;
+using NavObjectViewer.Core.Customize;
 using NavObjectViewer.Core.Merge;
 using NavObjectViewer.Core.Model;
 using NavObjectViewer.Core.Models;
@@ -13,15 +16,30 @@ using NavObjectViewer.Core.Services;
 namespace NavObjectViewer.Mcp;
 
 /// <summary>
-/// Read-only tools over the open C/AL exports. Results are compact text sized for an
-/// LLM context: lists are paged, object text is returned by part or line window,
-/// never whole multi-megabyte exports.
+/// Tools over the open C/AL exports, the merge and the change set of a customize project.
+/// Results are compact text sized for an LLM context: lists are paged, object text is returned
+/// by part or line window, never whole multi-megabyte exports. Edits only ever land in the change
+/// set, where a person reviews them.
 /// </summary>
 [McpServerToolType]
-public sealed class NavTools(Workspace workspace)
+public sealed partial class NavTools
 {
     private const int DefaultMaxChars = 20_000;
     private readonly FullTextSearch _search = new();
+    private readonly Func<Workspace> _workspace;
+
+    [ActivatorUtilitiesConstructor]
+    public NavTools(Workspace workspace) : this(() => workspace)
+    {
+    }
+
+    /// <summary>Tools over whatever workspace is current (the active window of the app, for an attached client).</summary>
+    public NavTools(Func<Workspace> workspace) => _workspace = workspace;
+
+    /// <summary>Who edits, as recorded in the change history ("MCP client", "AI chat").</summary>
+    public string Actor { get; init; } = "MCP client";
+
+    private Workspace workspace => _workspace();
 
     [McpServerTool(Name = "open_export", ReadOnly = true, Idempotent = true)]
     [Description("Index a C/AL text export (.txt) or a folder of exports and register it under an alias. Returns object counts per type.")]
@@ -29,6 +47,7 @@ public sealed class NavTools(Workspace workspace)
         [Description("Absolute path of a .txt export or a folder of .txt exports.")] string path,
         [Description("Short alias used by the other tools; defaults to the file name.")] string? alias = null)
     {
+        NotOwned("open exports");
         ExportSource s = Guard(() => workspace.Open(path, alias));
         return $"Opened '{s.Alias}': {s.Path}\n{Counts(s.Objects)}";
     }
@@ -37,6 +56,7 @@ public sealed class NavTools(Workspace workspace)
     [Description("Open a merge project (*.navmerge). Its sources become the aliases 'base', 'a' and 'b'. Returns the goal, direction, sources and rules.")]
     public string OpenMergeProject([Description("Absolute path of the .navmerge file.")] string path)
     {
+        NotOwned("open projects");
         Guard(() => workspace.OpenProject(path));
         return DescribeProject();
     }
@@ -88,11 +108,13 @@ public sealed class NavTools(Workspace workspace)
 
     [McpServerTool(Name = "get_object_outline", ReadOnly = true, Idempotent = true)]
     [Description("Structure of one object without its code: sections with line ranges, properties, fields (number and name), controls/actions/elements by id, and every procedure signature with its line range. Use this before reading text.")]
-    public string GetObjectOutline(string source, [Description("Object type, e.g. Table or TAB.")] string type, int id)
+    public string GetObjectOutline([Description("Source alias; 'work' in a customize project = the database with all changes applied.")] string source,
+        [Description("Object type, e.g. Table or TAB.")] string type, int id)
     {
-        (ExportSource s, NavObject o, CalObject cal) = Load(source, type, id);
+        Loaded o = Load(source, type, id);
+        CalObject cal = o.Cal;
         var sb = new StringBuilder();
-        sb.AppendLine($"{o.Type} {o.Id} {o.Name} — source '{s.Alias}', {cal.Lines.Count} lines, Version List={o.VersionList}{(o.Modified ? ", Modified" : "")}");
+        sb.AppendLine($"{o.Type} {o.Id} {o.Name} — source '{o.Alias}', {cal.Lines.Count} lines, Version List={o.VersionList}{o.Note}");
         foreach (CalNode section in cal.Root.Children.Where(c => c.Kind == CalNodeKind.Section))
             Outline(cal, section, sb, 0);
         return sb.ToString();
@@ -108,7 +130,8 @@ public sealed class NavTools(Workspace workspace)
         [Description("First line (1-based, object line numbers).")] int startLine = 1,
         int maxLines = 400)
     {
-        (_, NavObject o, CalObject cal) = Load(source, type, id);
+        Loaded o = Load(source, type, id);
+        CalObject cal = o.Cal;
         CalNode node = cal.Root;
         if (part is { Length: > 0 })
             node = cal.Find(part) ?? throw new McpException(
@@ -124,7 +147,8 @@ public sealed class NavTools(Workspace workspace)
     [Description("Full text of one procedure or event subscriber with line numbers, found by name (case-insensitive) or Name@Id.")]
     public string GetProcedure(string source, string type, int id, [Description("Procedure name, e.g. 'PostLines' or 'PostLines@12'.")] string name)
     {
-        (_, NavObject o, CalObject cal) = Load(source, type, id);
+        Loaded o = Load(source, type, id);
+        CalObject cal = o.Cal;
         CalNode? code = cal.Section("CODE");
         List<CalNode> procs = code?.Children.Where(c => c.Kind == CalNodeKind.Procedure).ToList() ?? [];
         CalNode? proc = procs.FirstOrDefault(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase))
@@ -242,6 +266,10 @@ public sealed class NavTools(Workspace workspace)
     {
         if (workspace.Project is null)
             throw new McpException("No merge project is open. Use open_merge_project first.");
+        if (workspace.OwnedByApp)
+            return workspace.LastMerge is { } shown
+                ? "The app runs the merge. Its current result:\n" + MergeOutput.Summary(shown)
+                : throw new McpException("The app runs the merge; ask the user to run it in the merge window.");
         MergeRun run = Guard(() => ProjectMerger.Run(workspace));
         workspace.LastMerge = run;
 
@@ -320,6 +348,7 @@ public sealed class NavTools(Workspace workspace)
     {
         if (workspace.Project is null)
             throw new McpException("No merge project is open. Use open_merge_project first.");
+        NotOwned("add exports (\"Add export\" in the project window)");
         if (!Enum.TryParse(role, true, out SourceRole r))
             throw new McpException($"Unknown role '{role}'. Use base, a or b.");
         ExportSource s = Guard(() => workspace.AddExport(r, path));
@@ -355,11 +384,17 @@ public sealed class NavTools(Workspace workspace)
 
         MergeConflict c = om.Conflicts[conflict - 1];
         var proposal = new ConflictProposal(c.Hash, new ConflictResolution(kind, text), explanation,
-            Math.Clamp(confidence, 0, 1), "MCP client", DateTime.Now);
-        ConflictProposal result = ProjectMerger.Propose(run, om, c, proposal);
-        if (result.Check!.IsValid && workspace.Project?.FilePath is { } file)
-            Guard(() => { workspace.Project.Save(file); return 0; });
-        return result.Check.IsValid
+            Math.Clamp(confidence, 0, 1), Actor, DateTime.Now);
+        Workspace ws = workspace;
+        ConflictProposal result = Guard(() => ws.Invoke(() =>
+        {
+            ConflictProposal r = ProjectMerger.Propose(run, om, c, proposal);
+            if (r.Check!.IsValid && ws.Project?.FilePath is { } file)
+                ws.Project.Save(file);
+            ws.NotifyProposalsChanged();
+            return r;
+        }));
+        return result.Check!.IsValid
             ? $"Proposal stored for {om.Key} conflict #{conflict}; the user accepts or rejects it in the merge window.\n{result.Check.Format()}"
             : $"Proposal rejected — fix it and propose again:\n{result.Check.Format()}";
     }
@@ -376,7 +411,8 @@ public sealed class NavTools(Workspace workspace)
             return action();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyNotFoundException
-                                       or ArgumentException or System.Text.Json.JsonException)
+                                       or ArgumentException or System.Text.Json.JsonException or ChangeException
+                                       or InvalidDataException or InvalidOperationException)
         {
             throw new McpException(ex.Message, ex);
         }
@@ -384,19 +420,51 @@ public sealed class NavTools(Workspace workspace)
 
     private ExportSource GetSource(string alias) => Guard(() => workspace.Get(alias));
 
-    private (ExportSource, NavObject, CalObject) Load(string source, string type, int id)
+    private sealed record Loaded(string Alias, NavObjectType Type, int Id, string Name, string VersionList, string Note, CalObject Cal);
+
+    [GeneratedRegex(@"^\s*Version List=(?<v>[^;\r\n]*);", RegexOptions.Multiline)]
+    private static partial Regex VersionListRegex();
+
+    /// <summary>An object of a source; "work" is the database of a customize project with all its changes applied.</summary>
+    private Loaded Load(string source, string type, int id)
     {
-        ExportSource s = GetSource(source);
         NavObjectType t = ParseType(type);
+        if (source.Trim().Equals(ChangeSession.WorkAlias, StringComparison.OrdinalIgnoreCase))
+        {
+            ChangeSession changes = workspace.Changes;
+            if (!changes.IsActive)
+                throw new McpException("'work' exists only in a customize project: the database export with all changes applied.");
+            string text = Guard(() => changes.CurrentText(t, id));
+            CalObject cal = TextEdits.Parse(text);
+            ObjectChange? c = changes.Find(t, id);
+            string note = c is null ? ", unchanged" : $", {(c.IsNew ? "new object, " : "")}{c.Status.ToString().ToLowerInvariant()} change";
+            return new Loaded(ChangeSession.WorkAlias, t, id, cal.Name, VersionListRegex().Match(text).Groups["v"].Value, note, cal);
+        }
+        ExportSource s = GetSource(source);
         NavObject o = s.Find(t, id) ?? throw new McpException($"'{source}' has no {t} {id}.");
-        return (s, o, s.Parse(o));
+        return new Loaded(s.Alias, o.Type, o.Id, o.Name, o.VersionList, o.Modified ? ", Modified" : "", s.Parse(o));
+    }
+
+    private void NotOwned(string what)
+    {
+        if (workspace.OwnedByApp)
+            throw new McpException($"The app window owns this project: ask the user to {what} in the app.");
     }
 
     private string DescribeProject()
     {
         MergeProject p = workspace.Project!;
-        var sb = new StringBuilder($"Merge project '{p.Name}' ({p.FilePath})\n");
-        sb.AppendLine($"Direction: {(p.Direction == MergeDirection.AIntoB ? "bring A into B" : "bring B into A")}");
+        var sb = new StringBuilder();
+        if (p.Kind == ProjectKind.Customize)
+        {
+            sb.AppendLine($"Customize project '{p.Name}' ({p.FilePath})");
+            sb.AppendLine($"The database export is source 'b'; 'work' = 'b' with the {p.Changes.Count} change(s) applied. Edit with edit_object, replace_part, insert_part, create_object.");
+        }
+        else
+        {
+            sb.AppendLine($"Merge project '{p.Name}' ({p.FilePath})");
+            sb.AppendLine($"Direction: {(p.Direction == MergeDirection.AIntoB ? "bring A into B" : "bring B into A")}");
+        }
         if (!string.IsNullOrWhiteSpace(p.Goal))
             sb.AppendLine($"Goal: {p.Goal}");
         foreach (ProjectSource s in p.Sources)

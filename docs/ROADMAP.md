@@ -38,7 +38,7 @@ the same CU — base mismatch is detected and a two-step merge is offered.
 | **2** ✅ | Deterministic 3-way merge, ID collision detection + renumbering, export, report, base-mismatch detection | Real add-on → customer merge with ≥ 80 % auto-merged — *open: needs a real base / add-on / customer triple* |
 | **3** ✅ | Remote workflow: partial exports, export requests, supplementary exports, pre-import check (finsql only optional, later) | No silent "deleted" for objects that were just not exported; result passes the pre-import check |
 | **4** ✅ | AI: C/AL knowledge pack, chat panel with project goal, checked conflict proposals (live MCP attach moved to 5) | Every bad proposal rejected; faster than fixing conflicts by hand — *open: needs a real API key run* |
-| 5 | Customize mode: multi-object change sets, inline AI edit, compile-error loop | Small customization from chat to compiled with review clicks only |
+| **5** ✅ | Customize mode: multi-object change sets, inline AI edit, compile-error loop, live MCP attach | Small customization from chat to compiled with review clicks only — *verified with a fake chat client and a real finsql compile; open: a real API key run* |
 | 6 | Rerun on new add-on version, two-step merge for differing CUs | — |
 
 ## Phase 0 result
@@ -160,3 +160,40 @@ the same CU — base mismatch is detected and a two-step merge is offered.
   on the real BRR project; the real Anthropic endpoint reached with an invalid key (401 shown and logged).
 - Not verified yet: a real conversation and proposals with a valid Claude or Grok key; the gate "faster
   than fixing conflicts by hand". Live MCP attach to the running GUI moves to Phase 5 (change sets).
+
+## Phase 5 result (customize mode)
+
+- **Customize projects** (`Kind = Customize` in the `.navmerge`): the customer database export, the goal, the
+  rules (ID range, Version List tag), optional AI opt-in and an optional finsql target. "Customize" on the
+  start screen; the project settings dialog can test the finsql connection (exports Table 3).
+- **Change sets** (`Core/Customize/ChangeSession`): one change per object holding the whole object text,
+  Pending / Accepted, an edit history (who, when, why) and the accepted text. Every edit reruns the checks
+  for all changes, because one change can break another (a field removed that a codeunit uses).
+- **Checks** (`ChangeCheck`, `SymbolCheck`): parses, CP850, BEGIN/END balance, duplicate names and @ids,
+  ID range and Version List rules, objects referenced by number must exist in an export or the change set,
+  and a symbol check of the **changed lines only**: unknown variables, fields of `Record n` receivers and
+  procedures of `Codeunit n` receivers (WITH, arrays, request page tables). What cannot be verified because
+  the table is not exported is a warning, never an error. Verified: 0 errors on 5,164 real objects.
+- **Window**: change list, database objects with filter, editor with Ctrl+S / revert, side-by-side diff to the
+  database version (Ctrl+D), checks and history, Accept / Accept anyway / Reject / Revert / Accept all valid,
+  new object from templates with the next free ID, export of accepted changes (combined file + import steps).
+- **Inline AI edit** (Ctrl+K): select lines, describe the change, the model returns only the replacement;
+  the result is checked against the whole object and sent back once with the failed checks. Nothing is
+  stored until the user applies it.
+- **Compile-error loop**: with finsql, "Compile" imports the accepted changes into the development database
+  (`synchronizeschemachanges=no`, no NAV server needed) and compiles them; without it, "Paste C/SIDE error"
+  reads the error dialog text. Errors are mapped to the lines of the change; "Fix with AI" sends them to
+  the chat. Verified against a real NAV 2018 database: a type error the checks cannot see is reported by
+  finsql, fixed, and the second compile is clean.
+- **AI chat** in the customize window with customize tools (no revert); edits land as pending, checked
+  changes marked "AI chat". The gate test drives chat → two changes → accept all → export with a fake client.
+- **MCP**: `get_changes`, `get_change`, `edit_object`, `replace_part`, `insert_part`, `create_object`,
+  `revert_change`, `get_free_ids`, `check_changes`, `get_compile_errors`; the `work` source shows objects
+  with their pending changes.
+- **Live attach**: the running app serves MCP on a per-user named pipe (`NavObjectViewer.Mcp.{user}.{session}`,
+  current user only). `--mcp` relays stdio to it when the app runs, so external agents edit the open project
+  and the window updates at once; opening or adding exports stays with the user while the app owns the project.
+  `--attach` forces relaying (exit 3 when the app is not running), `--no-attach`, `--project` or `--open` run standalone.
+- Verified: 143 unit tests, Release build with 0 warnings, MCP standalone and attached to the running window,
+  UI automation screenshots of the customize window and diff.
+- Not verified yet: a real chat and inline edit with a valid Claude or Grok key.

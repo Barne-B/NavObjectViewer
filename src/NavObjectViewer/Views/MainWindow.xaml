@@ -61,6 +61,13 @@
                             Padding="9,7" Margin="0,0,6,0">
                         <TextBlock x:Name="ThemeGlyph" FontFamily="{StaticResource Font.Icon}" FontSize="15" VerticalAlignment="Center" />
                     </Button>
+                    <Button AutomationProperties.Name="Customize" Style="{StaticResource GhostButton}" Click="Customize_Click" Margin="0,0,4,0"
+                            ToolTip="Small customizations of one database with AI and review">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE932;" FontSize="15" VerticalAlignment="Center" />
+                            <TextBlock Text="Customize" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button AutomationProperties.Name="Merge" Style="{StaticResource GhostButton}" Click="Merge_Click" Margin="0,0,4,0"
                             ToolTip="Three-way merge of a merge project (base, A, B)">
                         <StackPanel Orientation="Horizontal">

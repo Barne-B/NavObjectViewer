@@ -129,6 +129,30 @@ objects written in C/AL. You see objects as C/SIDE text exports (`.txt`), never 
 - Import into C/SIDE: File > Import the .txt, then compile the imported objects (filter Date/Time or the
   version tag). Deletions cannot be imported; they are done by hand in the Object Designer.
 
+## Customizing (customize projects)
+
+- A customize project changes one database: source `b` is its export, `work` is `b` with all changes
+  applied. Read from `work` so you see earlier edits. Your edits never touch the export; each one becomes a
+  change the user reviews (Accept/Reject) before anything is exported or compiled.
+- Before editing, read the object (outline, then the procedure or part). Change only what the task needs and
+  keep the object's style: indentation, naming, German or English captions as the neighbours have them.
+- Prefer small edits: `edit_object` for a few lines (oldText must be unique — include a neighbouring line),
+  `replace_part` for a whole procedure, field, control or property, `insert_part` for new fields, procedures
+  or variables, `create_object` for new objects (number from `get_free_ids`).
+- Declarations: a new local variable goes into the procedure's VAR block (`Name@<free number> : Type;`),
+  a global one into CODE/VAR. Variable numbers (`@1000`) must be unique in the object; take the next
+  unused one. A new procedure needs a unique `@id` as well.
+- New fields take a number in the project's ID range and a name of at most 30 characters; add
+  `CaptionML` like the neighbouring fields. Never use a field, function or object that is in no export:
+  ask the user to export the object first.
+- Mark changed code with the project's modification marker in the style already used in the object, add an
+  entry to the documentation trigger when the object has a change log, and leave Version List and
+  Date/Time alone (the export stamps them).
+- Every edit returns the check result. If it fails, fix it at once. Warnings about objects in no export
+  mean you could not verify names there — say so to the user or ask for the export.
+- Compile errors come back through `get_compile_errors` with the lines where the reported name occurs.
+  C/SIDE reports only the first error per object, so fix it, then ask the user to compile again.
+
 ## How to answer
 
 - Be concise and concrete. Name objects as `Codeunit 80 Sales-Post`, parts by their path

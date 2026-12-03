@@ -200,7 +200,8 @@ public partial class MainWindow : Window
         {
             var project = Core.Projects.MergeProject.Load(path);
             bool canMerge = project.Source(Core.Projects.SourceRole.A) is not null && project.Source(Core.Projects.SourceRole.B) is not null;
-            Window w = canMerge ? new MergeWindow(path) : new CompareWindow(projectPath: path);
+            Window w = project.Kind == Core.Projects.ProjectKind.Customize ? new CustomizeWindow(path)
+                : canMerge ? new MergeWindow(path) : new CompareWindow(projectPath: path);
             w.Owner = this;
             w.Show();
         }
@@ -213,6 +214,9 @@ public partial class MainWindow : Window
 
     private void Merge_Click(object sender, RoutedEventArgs e)
         => new MergeWindow { Owner = this }.Show();
+
+    private void Customize_Click(object sender, RoutedEventArgs e)
+        => new CustomizeWindow { Owner = this }.Show();
 
     private void Compare_Click(object sender, RoutedEventArgs e)
         => new CompareWindow(_vm.CurrentPath) { Owner = this }.Show();

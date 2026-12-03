@@ -29,6 +29,36 @@ public static class AiPrompts
     }
 
     public static string ProjectContext(MergeProject p, MergeRun? run)
+        => p.Kind == ProjectKind.Customize ? CustomizeContext(p) : MergeContext(p, run);
+
+    private static string CustomizeContext(MergeProject p)
+    {
+        var sb = new StringBuilder("# Current customize project\n\n");
+        sb.AppendLine($"Name: {p.Name}");
+        if (!string.IsNullOrWhiteSpace(p.Goal))
+            sb.AppendLine($"Goal: {p.Goal}");
+        if (p.Source(SourceRole.B) is { } db)
+            sb.AppendLine($"Database export: {db.Label} — {(db.Complete ? "complete export" : "partial export (objects not exported are unknown)")}");
+        AppendRules(sb, p.Rules, "ID ranges for new objects and fields", null);
+        int pending = p.Changes.Count(c => c.Status == Core.Customize.ChangeStatus.Pending);
+        sb.AppendLine($"Changes so far: {p.Changes.Count} ({pending} pending review)"
+                      + (p.Changes.Count > 0 ? ": " + string.Join(", ", p.Changes.Take(20).Select(c => $"{c.Key} {c.Name}")) : ""));
+        sb.AppendLine();
+        sb.AppendLine("Read objects from source 'work' (the database with all changes applied); 'b' is the export as it is. "
+                      + "Edit only with edit_object, replace_part, insert_part and create_object.");
+        return sb.ToString();
+    }
+
+    private static void AppendRules(StringBuilder sb, ProjectRules r, string rangesB, string? rangesA)
+    {
+        if (rangesA is not null && r.IdRangesA.Count > 0) sb.AppendLine($"{rangesA}: {string.Join(", ", r.IdRangesA)}");
+        if (r.IdRangesB.Count > 0) sb.AppendLine($"{rangesB}: {string.Join(", ", r.IdRangesB)}");
+        if (r.ModificationMarker.Length > 0) sb.AppendLine($"Modification marker: {r.ModificationMarker}");
+        if (r.VersionTag.Length > 0) sb.AppendLine($"Version List tag: {r.VersionTag}");
+        if (r.ProtectedObjects.Count > 0) sb.AppendLine($"Protected objects (never change): {string.Join(", ", r.ProtectedObjects)}");
+    }
+
+    private static string MergeContext(MergeProject p, MergeRun? run)
     {
         var sb = new StringBuilder("# Current merge project\n\n");
         sb.AppendLine($"Name: {p.Name}");
@@ -40,12 +70,7 @@ public static class AiPrompts
                       + $"Target = {(aIntoB ? "B" : "A")}, other = {(aIntoB ? "A" : "B")}.");
         foreach (ProjectSource s in p.Sources)
             sb.AppendLine($"- {s.Role}: {s.Label} — {(s.Complete ? "complete export" : "partial export (missing objects were not exported)")}");
-        ProjectRules r = p.Rules;
-        if (r.IdRangesA.Count > 0) sb.AppendLine($"ID ranges of A: {string.Join(", ", r.IdRangesA)}");
-        if (r.IdRangesB.Count > 0) sb.AppendLine($"ID ranges of B: {string.Join(", ", r.IdRangesB)}");
-        if (r.ModificationMarker.Length > 0) sb.AppendLine($"Modification marker: {r.ModificationMarker}");
-        if (r.VersionTag.Length > 0) sb.AppendLine($"Version List tag: {r.VersionTag}");
-        if (r.ProtectedObjects.Count > 0) sb.AppendLine($"Protected objects (never change): {string.Join(", ", r.ProtectedObjects)}");
+        AppendRules(sb, p.Rules, "ID ranges of B", "ID ranges of A");
         if (run is not null)
         {
             sb.AppendLine();

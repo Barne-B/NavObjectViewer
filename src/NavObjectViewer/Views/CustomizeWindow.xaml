@@ -1,0 +1,495 @@
+<Window x:Class="NavObjectViewer.Views.CustomizeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NavObjectViewer"
+        xmlns:diff="clr-namespace:NavObjectViewer.Views.Diff"
+        xmlns:views="clr-namespace:NavObjectViewer.Views"
+        xmlns:avalonEdit="http://icsharpcode.net/sharpdevelop/avalonedit"
+        Title="Customize — NAV Object Viewer" Height="920" Width="1560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBg}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal"
+        AllowDrop="True" Drop="Window_Drop">
+
+    <Window.Resources>
+        <local:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <local:EmptyToVisibilityConverter x:Key="EmptyToVis" />
+        <local:CountToVisibilityConverter x:Key="CountToVis" />
+
+        <!-- colours a check summary by its state: Error, Warning, Ok -->
+        <Style x:Key="CheckText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CheckState}" Value="Error">
+                    <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CheckState}" Value="Warning">
+                    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CheckState}" Value="Ok">
+                    <Setter Property="Foreground" Value="{DynamicResource DiffAdded}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CurrentCheckText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CurrentCheckState}" Value="Error">
+                    <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CurrentCheckState}" Value="Ok">
+                    <Setter Property="Foreground" Value="{DynamicResource DiffAdded}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ToolbarLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ToolbarIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Icon}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ============ App bar ============ -->
+        <Border Grid.Row="0" Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+            <Grid Margin="18,0" Height="54">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE932;" FontSize="16" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                    <TextBlock Text="Customize" FontFamily="{StaticResource Font.Display}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </StackPanel>
+
+                <Border Grid.Column="1" Style="{StaticResource Chip}" Margin="16,0,12,0" VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="760">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding ProjectName}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding DatabaseLabel}" Foreground="{DynamicResource TextSecondary}" Margin="12,0,0,0"
+                                   FontFamily="{StaticResource Font.Mono}" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ProjectGoal}" Foreground="{DynamicResource TextMuted}" Margin="12,0,0,0"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320" ToolTip="{Binding ProjectGoal}" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button AutomationProperties.Name="New project" Style="{StaticResource GhostButton}" Click="NewProject_Click" ToolTip="Create a customize project">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolbarIcon}" Text="&#xE710;" />
+                            <TextBlock Text="New" Style="{StaticResource ToolbarLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Open project" Style="{StaticResource GhostButton}" Click="OpenProject_Click" Margin="4,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolbarIcon}" Text="&#xE8B7;" />
+                            <TextBlock Text="Open" Style="{StaticResource ToolbarLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Project settings" Style="{StaticResource GhostButton}" Click="ProjectSettings_Click" Margin="4,0,0,0" ToolTip="Goal, database export, rules and finsql">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolbarIcon}" Text="&#xE713;" />
+                            <TextBlock Text="Project" Style="{StaticResource ToolbarLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Add export" Style="{StaticResource GhostButton}" Click="AddExport_Click" Margin="4,0,0,0"
+                            ToolTip="Add more exported objects of the database — or drop a .txt on the window">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolbarIcon}" Text="&#xE8B5;" />
+                            <TextBlock Text="Add export" Style="{StaticResource ToolbarLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Import steps" Style="{StaticResource GhostButton}" Click="ImportSteps_Click" Margin="4,0,0,0"
+                            ToolTip="How to import and compile the accepted changes in C/SIDE">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolbarIcon}" Text="&#xE9D5;" />
+                            <TextBlock Text="Import steps" Style="{StaticResource ToolbarLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button AutomationProperties.Name="Compile" Style="{StaticResource GhostButton}" Command="{Binding CompileCommand}" IsEnabled="{Binding CanCompile}" Margin="4,0,0,0"
+                            ToolTip="{Binding CompileTarget}" ToolTipService.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolbarIcon}" Text="&#xE768;" />
+                            <TextBlock Text="Compile" Style="{StaticResource ToolbarLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Border x:Name="LiveChip" Style="{StaticResource Chip}" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                            ToolTip="An MCP client (e.g. Claude Code) is attached to this window">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource DiffAdded}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="LiveText" Text="MCP" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ToggleButton AutomationProperties.Name="AI assistant" Style="{StaticResource FilterChip}" IsChecked="{Binding Chat.IsOpen}"
+                                  Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="The assistant (Ctrl+I)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="✦" Foreground="{DynamicResource DiffChanged}" FontWeight="Bold" VerticalAlignment="Center" />
+                            <TextBlock Text="AI" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <Button AutomationProperties.Name="Export changes" Style="{StaticResource PrimaryButton}" Click="Export_Click" Padding="16,8" Margin="12,0,0,0"
+                            ToolTip="Write the accepted changes as an importable .txt (CP850)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolbarIcon}" Text="&#xEDE1;" />
+                            <TextBlock Text="Export changes" Style="{StaticResource ToolbarLabel}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ============ Content ============ -->
+        <Grid Grid.Row="1" Margin="14,14,14,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" MinWidth="240" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: changes and database objects -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="2*" MinHeight="140" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="3*" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="2,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="CHANGES" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{Binding ChangeSummary}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <Button AutomationProperties.Name="New object" Style="{StaticResource GhostButton}" Click="NewObject_Click" Padding="7,4" ToolTip="Create a new object">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE710;" />
+                        </Button>
+                        <Button AutomationProperties.Name="Accept all valid" Style="{StaticResource GhostButton}" Command="{Binding AcceptAllValidCommand}" Padding="7,4"
+                                ToolTip="Accept every pending change that passes its checks">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE73E;" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="4">
+                    <Grid>
+                        <ListBox ItemsSource="{Binding Changes}" SelectedItem="{Binding SelectedChange}" Style="{StaticResource ChangeList}"
+                                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Changes">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2,4" ToolTip="{Binding LastEdit}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="20" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Glyph}" FontWeight="Bold" Foreground="{DynamicResource Accent}" VerticalAlignment="Top" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimary}">
+                                                <Run Text="{Binding Key, Mode=OneWay}" Foreground="{DynamicResource TextSecondary}" FontFamily="{StaticResource Font.Mono}" FontSize="12" />
+                                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                            </TextBlock>
+                                            <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                <TextBlock Text="{Binding StatusLabel}" Foreground="{DynamicResource TextMuted}" FontSize="11.5" />
+                                                <TextBlock Text=" · " Foreground="{DynamicResource TextMuted}" FontSize="11.5" />
+                                                <TextBlock Text="{Binding CheckLabel}" Style="{StaticResource CheckText}" FontSize="11.5" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="Changes appear here — from the editor, Ctrl+K, the assistant or an attached MCP client. Each waits for your review."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="12" FontSize="12" IsHitTestVisible="False"
+                                   Visibility="{Binding Changes.Count, Converter={StaticResource CountToVis}}" />
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="3" Margin="2,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="DATABASE EXPORT" Style="{StaticResource SectionLabel}" VerticalAlignment="Bottom" />
+                    <TextBlock Grid.Column="1" Text="{Binding ObjectCount}" Foreground="{DynamicResource TextMuted}" FontSize="12" VerticalAlignment="Bottom" />
+                </Grid>
+                <Border Grid.Row="4" Style="{StaticResource Card}" Padding="4">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Margin="4,4,4,6">
+                            <TextBox x:Name="FilterBox" Text="{Binding ObjectFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}" AutomationProperties.Name="Filter objects" />
+                            <TextBlock Text="Filter: cod 80, customer, 50000…" IsHitTestVisible="False" Margin="10,6,0,0" Foreground="{DynamicResource TextMuted}"
+                                       Visibility="{Binding ObjectFilter, Converter={StaticResource EmptyToVis}}" />
+                        </Grid>
+                        <ListBox Grid.Row="1" ItemsSource="{Binding Objects}" SelectedItem="{Binding SelectedObject}" Style="{StaticResource ChangeList}"
+                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Database objects">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="2,1">
+                                        <TextBlock x:Name="Mark" Text="✎" Width="16" Foreground="{DynamicResource Accent}" Visibility="Hidden" />
+                                        <TextBlock Text="{Binding Key}" FontFamily="{StaticResource Font.Mono}" FontSize="12" Width="118" Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimary}" />
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Changed}" Value="True">
+                                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- CENTER: the object -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- empty state -->
+                <Border Style="{StaticResource Card}" Visibility="{Binding HasCurrent, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+                        <TextBlock Text="&#xE932;" FontFamily="{StaticResource Font.Icon}" FontSize="34" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Small customizations, reviewed change by change" FontFamily="{StaticResource Font.Display}" FontSize="17" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" Margin="0,12,0,8" TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="20">
+                            <Run Text="Pick an object on the left and edit it, select lines and press Ctrl+K to let the AI change them, or describe the whole customization to the assistant (Ctrl+I)." />
+                            <LineBreak /><LineBreak />
+                            <Run Text="Every change is checked at once — fields, variables, functions, BEGIN/END, CP850 — and exported or compiled only after you accept it." Foreground="{DynamicResource TextMuted}" />
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                            <Button Content="New project…" Style="{StaticResource PrimaryButton}" Click="NewProject_Click" Padding="14,6" Margin="0,0,8,0" />
+                            <Button Content="Open project…" Click="OpenProject_Click" Padding="14,6" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Padding="0" Visibility="{Binding HasCurrent, Converter={StaticResource BoolToVis}}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- header -->
+                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding CurrentTitle}" FontFamily="{StaticResource Font.Display}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CurrentStatus}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ToggleButton AutomationProperties.Name="Diff" Style="{StaticResource FilterChip}" IsChecked="{Binding IsDiffMode}" Margin="0,0,10,0"
+                                                  ToolTip="Show export → current text side by side (Ctrl+D)">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="{StaticResource Font.Icon}" Text="&#xE8F4;" VerticalAlignment="Center" />
+                                            <TextBlock Text="Diff" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                    <Button Content="Inline AI edit" Click="InlineEdit_Click" Margin="0,0,10,0" ToolTip="Let the AI change the selected lines (Ctrl+K)" />
+                                    <Button Content="Accept" Style="{StaticResource PrimaryButton}" Command="{Binding AcceptCommand}" Padding="14,5" Margin="0,0,6,0"
+                                            IsEnabled="{Binding CurrentCanAccept}" Visibility="{Binding CurrentIsPending, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="The change passes its checks: accept it for export and compile" />
+                                    <Button Content="Accept anyway…" Click="AcceptAnyway_Click" Margin="0,0,6,0"
+                                            Visibility="{Binding CurrentIsPending, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="Accept although checks fail (e.g. names in objects that are in no export)" />
+                                    <Button Content="Reject" Style="{StaticResource GhostButton}" Command="{Binding RejectCommand}" Margin="0,0,2,0"
+                                            Visibility="{Binding CurrentIsPending, Converter={StaticResource BoolToVis}}" ToolTip="Drop the pending edits" />
+                                    <Button Content="Revert…" Style="{StaticResource GhostButton}" Click="Revert_Click"
+                                            Visibility="{Binding CurrentHasChange, Converter={StaticResource BoolToVis}}" ToolTip="Drop the whole change: back to the export" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- inline AI edit bar -->
+                        <Border Grid.Row="1" Background="{DynamicResource Sel}" BorderBrush="{DynamicResource DiffChanged}" BorderThickness="3,0,0,0"
+                                Padding="12,9" Margin="12,10,12,0" CornerRadius="6"
+                                Visibility="{Binding IsInlineOpen, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <Run Text="✦" Foreground="{DynamicResource DiffChanged}" FontWeight="Bold" />
+                                        <Run Text="{Binding InlineSelection, Mode=OneWay}" Foreground="{DynamicResource TextSecondary}" FontFamily="{StaticResource Font.Mono}" FontSize="12" />
+                                    </TextBlock>
+                                    <TextBox x:Name="InlineBox" Grid.Column="1" Text="{Binding InlineInstruction, UpdateSourceTrigger=PropertyChanged}"
+                                             KeyDown="InlineBox_KeyDown" AutomationProperties.Name="What should the AI change" />
+                                    <TextBlock Grid.Column="1" Text="What should change? e.g. also check the credit limit here" IsHitTestVisible="False" Margin="10,6,0,0"
+                                               Foreground="{DynamicResource TextMuted}" Visibility="{Binding InlineInstruction, Converter={StaticResource EmptyToVis}}" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                                        <Button Content="Generate" Style="{StaticResource PrimaryButton}" Command="{Binding RunInlineCommand}" Padding="12,5" Margin="0,0,6,0"
+                                                Visibility="{Binding Chat.IsBusy, Converter={StaticResource BoolToVis}, ConverterParameter=invert}" />
+                                        <Button Content="Stop" Command="{Binding Chat.StopCommand}" Margin="0,0,6,0"
+                                                Visibility="{Binding Chat.IsBusy, Converter={StaticResource BoolToVis}}" />
+                                        <Button Content="Close" Style="{StaticResource GhostButton}" Command="{Binding DiscardInlineCommand}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding HasInlineResult, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding InlineExplanation}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding InlineChecks}" TextWrapping="Wrap" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" Margin="0,4,0,0"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Content="Apply as change" Style="{StaticResource PrimaryButton}" Command="{Binding ApplyInlineCommand}" Padding="12,5" Margin="0,0,6,0"
+                                                ToolTip="Store the edit as a pending change for review" />
+                                        <Button Content="Discard" Command="{Binding DiscardInlineCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- unsaved editor bar -->
+                        <Border Grid.Row="2" Background="{DynamicResource SurfaceAlt}" Padding="12,6" Margin="12,10,12,0" CornerRadius="6"
+                                Visibility="{Binding IsEditorDirty, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Unsaved edits in the editor." VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Button Content="Save as change (Ctrl+S)" Style="{StaticResource PrimaryButton}" Click="SaveEditor_Click" Padding="12,4" Margin="0,0,6,0" />
+                                <Button Content="Undo all" Style="{StaticResource GhostButton}" Click="RevertEditor_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- editor / diff -->
+                        <Grid Grid.Row="3" Margin="12,10,12,0">
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4"
+                                    Visibility="{Binding IsDiffMode, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                                <avalonEdit:TextEditor x:Name="Editor" ShowLineNumbers="True" FontFamily="{StaticResource Font.Mono}" FontSize="12.5"
+                                                       Background="{DynamicResource EditorBg}" Foreground="{DynamicResource EditorFg}"
+                                                       LineNumbersForeground="{DynamicResource EditorLineNr}" Padding="6,4"
+                                                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                            </Border>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4"
+                                    Visibility="{Binding IsDiffMode, Converter={StaticResource BoolToVis}}">
+                                <diff:SideBySideDiffView Diff="{Binding CurrentDiff}" />
+                            </Border>
+                        </Grid>
+
+                        <!-- checks and history -->
+                        <Grid Grid.Row="4" Margin="14,10,14,12" Visibility="{Binding CurrentHasChange, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="2*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="CHECKS" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                                <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto">
+                                    <TextBlock Text="{Binding CurrentChecks}" Style="{StaticResource CurrentCheckText}" TextWrapping="Wrap"
+                                               FontFamily="{StaticResource Font.Mono}" FontSize="11.5" />
+                                </ScrollViewer>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="HISTORY" Style="{StaticResource SectionLabel}" Margin="0,0,0,4" />
+                                <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto">
+                                    <TextBlock Text="{Binding CurrentHistory}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="12" />
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- compile errors -->
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,10"
+                        Visibility="{Binding HasCompileResult, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="COMPILE" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding CompileSummary}" Foreground="{DynamicResource TextSecondary}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Content="✦ Fix with AI" Style="{StaticResource PrimaryButton}" Command="{Binding FixWithAiCommand}" Padding="12,5" Margin="0,0,6,0"
+                                        Visibility="{Binding CompileErrors.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                <Button Content="Clear" Style="{StaticResource GhostButton}" Command="{Binding ClearCompileErrorsCommand}" />
+                            </StackPanel>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding CompileErrors}" Margin="0,8,0,0" MaxHeight="170">
+                            <ItemsControl.Template>
+                                <ControlTemplate TargetType="ItemsControl">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Style="{StaticResource GhostButton}" Click="GoToError_Click" Padding="6,2" VerticalAlignment="Top" ToolTip="Open the object">
+                                            <TextBlock Text="{Binding Header}" FontFamily="{StaticResource Font.Mono}" FontSize="12" Foreground="{DynamicResource Danger}" />
+                                        </Button>
+                                        <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" Margin="8,3,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- RIGHT: assistant -->
+            <views:ChatPanel x:Name="ChatPanel" Grid.Column="3" Width="400" Margin="14,0,0,0" DataContext="{Binding Chat}"
+                             Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}" />
+        </Grid>
+
+        <!-- ============ Status bar ============ -->
+        <Border Grid.Row="2" Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+            <Grid Margin="16,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip="{Binding StatusText}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="Paste C/SIDE error" Style="{StaticResource GhostButton}" Click="PasteError_Click" Padding="8,2" Margin="0,0,12,0"
+                            ToolTip="Compiled on the customer system? Copy the error in C/SIDE with Ctrl+C, select the object here and click" />
+                    <ProgressBar IsIndeterminate="True" Width="90" Height="4" Margin="0,0,12,0" VerticalAlignment="Center"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding CompileTarget}" Foreground="{DynamicResource TextMuted}" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

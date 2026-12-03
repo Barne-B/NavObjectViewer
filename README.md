@@ -45,6 +45,11 @@ per-object files that re-import into C/SIDE byte-for-byte.
   conflict proposals that must pass deterministic checks (parses, CP850, BEGIN/END, no
   duplicate declarations, no invented names or objects) before you can accept them. Keys live
   in the Windows Credential Manager; every call is logged locally without code.
+- **Customize mode** for smaller customizations: change sets across several objects, checked on
+  every edit (including unknown variables, fields and procedures on the changed lines), a diff to the
+  customer database, inline AI edit (Ctrl+K), templates for new objects with free IDs, export of the
+  accepted changes and a compile-error loop — through finsql into a development database when one is
+  available, or by pasting the C/SIDE error text.
 - **MCP server** in the same exe, so Claude Code, Copilot and other agents can read and
   compare huge exports without loading them (see below).
 
@@ -113,6 +118,14 @@ Tools: `open_export`, `open_merge_project`, `list_sources`, `list_objects`,
 app). Output is paged and
 windowed so a 243 MB export never lands in the model's context.
 
+Customize projects add `get_changes`, `get_change`, `edit_object`, `replace_part`, `insert_part`,
+`create_object`, `revert_change`, `get_free_ids`, `check_changes` and `get_compile_errors`. Edits become
+pending, checked changes the user reviews in the app; the source `work` shows objects with their changes.
+
+When the app is running, `--mcp` attaches to it over a named pipe (current user only): agents work on the
+project open in the window and every edit shows up there at once. `--project` / `--open` / `--no-attach`
+run a separate server instead; `--attach` requires the running app (exit code 3 otherwise).
+
 ## Build / test / package
 
 ```powershell
@@ -136,5 +149,7 @@ dotnet publish src/NavObjectViewer/NavObjectViewer.csproj -c Release -r win-x64 
 - Roadmap (merge projects, MCP server, AI assistant): see `docs/ROADMAP.md`.
 - Parser round-trip against real exports: set `NAVOBJ_CORPUS` to export files or
   folders (`;`-separated) and run the tests. Real exports never go into the repo.
+- finsql compile loop test: set `NAVOBJ_FINSQL_DB` to `server|database` of a **throwaway** development
+  database (objects 50995 are imported and compiled there).
 - Not yet implemented: cross-references / find-usages / table relationship navigation,
   and a UTF-8 re-encode export option.

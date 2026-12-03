@@ -26,25 +26,32 @@ public sealed record ChatToolResult(string Tool, bool Failed) : ChatEvent;
 /// </summary>
 public sealed class NavChatSession
 {
-    /// <summary>MCP tools the chat may use. Opening, merging and adding exports stay with the user.</summary>
+    private static readonly string[] ReadTools =
+        ["list_sources", "list_objects", "get_object_outline", "get_object_text", "get_procedure", "search_code"];
+
+    /// <summary>MCP tools the chat may use in a merge project. Opening, merging and adding exports stay with the user.</summary>
     public static readonly string[] ChatTools =
     [
-        "list_sources", "list_objects", "get_object_outline", "get_object_text", "get_procedure", "search_code",
+        .. ReadTools,
         "compare_sources", "diff_object", "list_merge_objects", "get_merge_conflicts", "get_export_requests",
         "check_import", "propose_resolution",
     ];
+
+    /// <summary>MCP tools the chat may use in a customize project: reading and editing the change set (never revert).</summary>
+    public static readonly string[] CustomizeChatTools =
+        [.. ReadTools, .. NavTools.CustomizeTools.Where(t => t != "revert_change")];
 
     private readonly IChatClient _client;
     private readonly AiSettings _settings;
     private readonly Workspace _workspace;
     private readonly List<ChatMessage> _history = [];
-    private readonly IList<AITool> _tools;
+    private readonly NavTools _navTools;
 
     public NavChatSession(IChatClient client, AiSettings settings, Workspace workspace)
     {
         _settings = settings;
         _workspace = workspace;
-        _tools = CreateTools(new NavTools(workspace));
+        _navTools = new NavTools(workspace) { Actor = "AI chat" };
         _client = new ChatClientBuilder(client)
             .UseFunctionInvocation(configure: f =>
             {
@@ -58,10 +65,11 @@ public sealed class NavChatSession
 
     public void Reset() => _history.Clear();
 
-    /// <summary>Send one user message; <paramref name="context"/> describes what is selected in the merge window.</summary>
+    /// <summary>Send one user message; <paramref name="context"/> describes what is selected in the window.</summary>
     public async IAsyncEnumerable<ChatEvent> SendAsync(string text, string? context, [EnumeratorCancellation] CancellationToken ct = default)
     {
-        string content = string.IsNullOrWhiteSpace(context) ? text : $"[Selected in the merge window: {context}]\n\n{text}";
+        bool customize = _workspace.Project is { Kind: ProjectKind.Customize };
+        string content = string.IsNullOrWhiteSpace(context) ? text : $"[Selected in the {(customize ? "customize" : "merge")} window: {context}]\n\n{text}";
         var user = new ChatMessage(ChatRole.User, content);
 
         // The system message is rebuilt each turn so the project summary is current; the cached
@@ -71,7 +79,7 @@ public sealed class NavChatSession
         request.Add(user);
 
         ChatOptions options = AiClientFactory.Options(_settings, "chat", _workspace.Project?.Name);
-        options.Tools = _tools;
+        options.Tools = CreateTools(_navTools, customize ? CustomizeChatTools : ChatTools);
 
         var updates = new List<ChatResponseUpdate>();
         var callNames = new Dictionary<string, string>();
@@ -100,12 +108,14 @@ public sealed class NavChatSession
         _history.AddRange(updates.ToChatResponse().Messages);
     }
 
-    public static IList<AITool> CreateTools(NavTools tools)
+    public static IList<AITool> CreateTools(NavTools tools) => CreateTools(tools, ChatTools);
+
+    public static IList<AITool> CreateTools(NavTools tools, IReadOnlyCollection<string> names)
     {
         var list = new List<AITool>();
         foreach (MethodInfo m in typeof(NavTools).GetMethods(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (m.GetCustomAttribute<McpServerToolAttribute>() is not { Name: { } name } || !ChatTools.Contains(name))
+            if (m.GetCustomAttribute<McpServerToolAttribute>() is not { Name: { } name } || !names.Contains(name))
                 continue;
             list.Add(AIFunctionFactory.Create(m, tools, new AIFunctionFactoryOptions { Name = name }));
         }

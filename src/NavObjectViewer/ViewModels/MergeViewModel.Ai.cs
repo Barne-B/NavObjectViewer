@@ -11,35 +11,13 @@ using NavObjectViewer.Core.Services;
 
 namespace NavObjectViewer.ViewModels;
 
-public enum ChatItemKind
-{
-    User,
-    Assistant,
-    Tool,
-    Error,
-}
-
-public sealed partial class ChatItemViewModel(ChatItemKind kind, string text) : ObservableObject
-{
-    public ChatItemKind Kind { get; } = kind;
-    [ObservableProperty] private string _text = text;
-}
-
-/// <summary>The AI side of the merge window: chat panel and conflict proposals.</summary>
+/// <summary>The AI side of the merge window: the assistant panel and conflict proposals.</summary>
 public partial class MergeViewModel
 {
-    private AiSettings _aiSettings = AiSettings.Load();
-    private NavChatSession? _chat;
-    private CancellationTokenSource? _aiCts;
+    private ChatViewModel? _chatVm;
 
-    public ObservableCollection<ChatItemViewModel> ChatItems { get; } = [];
-
-    [ObservableProperty] private bool _isChatOpen;
-    [ObservableProperty] private string _chatInput = string.Empty;
-    [ObservableProperty] private bool _isAiBusy;
-    [ObservableProperty] private string _aiStatus = string.Empty;
-    [ObservableProperty] private string _aiBlocker = string.Empty;
-    [ObservableProperty] private bool _aiNeedsOptIn;
+    /// <summary>The assistant panel.</summary>
+    public ChatViewModel Chat => _chatVm ??= CreateChat();
 
     [ObservableProperty] private bool _hasProposal;
     [ObservableProperty] private string _proposalHeader = string.Empty;
@@ -48,124 +26,23 @@ public partial class MergeViewModel
     [ObservableProperty] private bool _isProposalValid;
     [ObservableProperty] private bool _showProposalDiff;
 
-    /// <summary>Why AI cannot be used right now ("" when it can).</summary>
-    private string Blocker()
+    private ChatViewModel CreateChat()
     {
-        if (_workspace.Project is null)
-            return "Open a merge project first.";
-        if (!_workspace.Project.AiEnabled)
-            return "Cloud AI is off for this project. Switching it on sends conflict texts and the code the AI reads to the provider.";
-        if (SecretStore.Read(_aiSettings.Provider) is not { Length: > 0 })
-            return $"No API key for {_aiSettings.Provider} yet — add it in the AI settings.";
-        return string.Empty;
-    }
-
-    public void RefreshAiState()
-    {
-        AiStatus = $"{_aiSettings.Provider} · {_aiSettings.Model}";
-        AiBlocker = Blocker();
-        AiNeedsOptIn = _workspace.Project is { AiEnabled: false };
-    }
-
-    public void ReloadAiSettings()
-    {
-        _aiSettings = AiSettings.Load();
-        _chat = null; // new provider or key: start a fresh session
-        RefreshAiState();
-    }
-
-    private IChatClient CreateClient()
-        => AiClientFactory.Create(_aiSettings, SecretStore.Read(_aiSettings.Provider) ?? string.Empty);
-
-    /// <summary>Switch cloud AI on for the open project and save that in the project file.</summary>
-    [RelayCommand]
-    private void EnableAiForProject()
-    {
-        if (_workspace.Project?.FilePath is null)
-            return;
-        _workspace.Project.AiEnabled = true;
-        _workspace.Project.Save(_workspace.Project.FilePath);
-        RefreshAiState();
-    }
-
-    partial void OnIsChatOpenChanged(bool value)
-    {
-        if (value)
-            RefreshAiState();
-    }
-
-    // ---- chat -------------------------------------------------------------------
-
-    [RelayCommand]
-    private async Task SendChatAsync()
-    {
-        string text = ChatInput.Trim();
-        if (text.Length == 0 || IsAiBusy)
-            return;
-        RefreshAiState();
-        if (AiBlocker.Length > 0)
-            return;
-
-        ChatInput = string.Empty;
-        ChatItems.Add(new ChatItemViewModel(ChatItemKind.User, text));
-        ChatItemViewModel? answer = null;
-        IsAiBusy = true;
-        _aiCts = new CancellationTokenSource();
-        try
+        var chat = new ChatViewModel(_workspace, SelectionContext, "Merge.Chat")
         {
-            _chat ??= new NavChatSession(CreateClient(), _aiSettings, _workspace);
-            await foreach (ChatEvent e in _chat.SendAsync(text, SelectionContext(), _aiCts.Token))
-            {
-                switch (e)
-                {
-                    case ChatTextDelta d:
-                        if (answer is null)
-                            ChatItems.Add(answer = new ChatItemViewModel(ChatItemKind.Assistant, string.Empty));
-                        answer.Text += d.Text;
-                        break;
-                    case ChatToolCall call:
-                        ChatItems.Add(new ChatItemViewModel(ChatItemKind.Tool, ToolLabel(call)));
-                        answer = null; // text after a tool call starts a new bubble
-                        break;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            ChatItems.Add(new ChatItemViewModel(ChatItemKind.Error, "Stopped."));
-        }
-        catch (Exception ex)
-        {
-            Logging.Log("Merge.Chat", ex);
-            ChatItems.Add(new ChatItemViewModel(ChatItemKind.Error, AiErrors.Friendly(ex, _aiSettings.Provider)));
-        }
-        finally
-        {
-            IsAiBusy = false;
-            _aiCts.Dispose();
-            _aiCts = null;
-            AfterAiChange();
-        }
+            IntroTitle = "Ask about the merge",
+            IntroText = "The assistant knows C/AL, the project goal and the merge result, and reads the exports itself. It can store proposals; you accept them.",
+            Examples =
+            [
+                "Explain what both sides changed in this conflict",
+                "Propose resolutions for all conflicts of this object",
+                "Which objects still need an export, and why?",
+            ],
+            Placeholder = "Ask about the selected object or conflict…",
+        };
+        chat.TurnCompleted += AfterAiChange;
+        return chat;
     }
-
-    [RelayCommand]
-    private void StopAi() => _aiCts?.Cancel();
-
-    [RelayCommand]
-    private void ClearChat()
-    {
-        ChatItems.Clear();
-        _chat?.Reset();
-    }
-
-    private static string ToolLabel(ChatToolCall call) => call.Tool switch
-    {
-        "get_merge_conflicts" => "Reading the conflicts · " + call.Summary,
-        "get_object_text" or "get_procedure" or "get_object_outline" => "Reading code · " + call.Summary,
-        "search_code" => "Searching · " + call.Summary,
-        "propose_resolution" => "Proposing a resolution · " + call.Summary,
-        _ => call.Summary,
-    };
 
     /// <summary>What the user is looking at, so "this conflict" means something to the AI.</summary>
     private string? SelectionContext()
@@ -184,23 +61,18 @@ public partial class MergeViewModel
     [RelayCommand]
     private async Task ProposeAsync()
     {
-        if (_run is null || SelectedRow is null || SelectedItem?.Conflict is not { } conflict || IsAiBusy)
+        if (_run is null || SelectedRow is null || SelectedItem?.Conflict is not { } conflict || Chat.IsBusy)
             return;
-        RefreshAiState();
-        if (AiBlocker.Length > 0)
-        {
-            IsChatOpen = true;
+        if (!Chat.EnsureReady())
             return;
-        }
 
         ObjectMerge om = SelectedRow.Model;
-        IsAiBusy = true;
-        StatusText = $"Asking {_aiSettings.Provider} for a proposal for {om.Key} {conflict.Path}…";
-        _aiCts = new CancellationTokenSource();
+        StatusText = $"Asking {Chat.Settings.Provider} for a proposal for {om.Key} {conflict.Path}…";
+        CancellationTokenSource cts = Chat.BeginWork();
         try
         {
-            var proposer = new ConflictProposer(CreateClient(), _aiSettings);
-            ConflictProposal p = await proposer.ProposeAsync(_run, om, conflict, _aiCts.Token);
+            var proposer = new ConflictProposer(Chat.CreateClient(), Chat.Settings);
+            ConflictProposal p = await proposer.ProposeAsync(_run, om, conflict, cts.Token);
             StatusText = p.Check!.IsValid
                 ? $"Proposal ready ({p.Confidence:P0} confident) — review it and accept or reject."
                 : "The AI's proposal failed the checks twice; it is shown for reference but cannot be accepted.";
@@ -214,14 +86,11 @@ public partial class MergeViewModel
         catch (Exception ex)
         {
             Logging.Log("Merge.Propose", ex);
-            StatusText = $"No proposal: {AiErrors.Friendly(ex, _aiSettings.Provider)}";
+            StatusText = $"No proposal: {AiErrors.Friendly(ex, Chat.Settings.Provider)}";
         }
         finally
         {
-            IsAiBusy = false;
-            _aiCts.Dispose();
-            _aiCts = null;
-            AfterAiChange();
+            Chat.EndWork();
         }
     }
 

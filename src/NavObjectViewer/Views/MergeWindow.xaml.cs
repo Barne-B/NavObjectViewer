@@ -25,19 +25,12 @@ public partial class MergeWindow : Window
         InputBindings.Add(new KeyBinding(_vm.ProposeCommand, Key.P, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayCommand(() =>
         {
-            _vm.IsChatOpen = true;
-            Dispatcher.BeginInvoke(() => ChatInputBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+            _vm.Chat.IsOpen = true;
+            ChatPanel.FocusInput();
         }), Key.I, ModifierKeys.Control));
 
         _vm.ManualEditorRequested += () => ManualExpander.IsExpanded = true;
-        _vm.ChatItems.CollectionChanged += (_, e) =>
-        {
-            if (e.NewItems is null)
-                return;
-            foreach (ChatItemViewModel item in e.NewItems)
-                item.PropertyChanged += (_, _) => ChatScroll.ScrollToEnd();
-            ChatScroll.ScrollToEnd();
-        };
+        LiveMcp.Register(this, _vm.Workspace);
 
         UpperView.HunkChanged += (i, n) => HunkLabel.Text = n == 0 ? "no diff" : $"{i} / {n}";
         ResultEditor.SyntaxHighlighting = CalHighlighting.Current;
@@ -68,20 +61,6 @@ public partial class MergeWindow : Window
                 ObjectsGrid.ScrollIntoView(_vm.SelectedRow);
                 break;
         }
-    }
-
-    private void ChatInput_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-            return;
-        e.Handled = true;
-        _vm.SendChatCommand.Execute(null);
-    }
-
-    private void AiSettings_Click(object sender, RoutedEventArgs e)
-    {
-        if (new AiSettingsDialog(Ai.AiSettings.Load()) { Owner = this }.ShowDialog() == true)
-            _vm.ReloadAiSettings();
     }
 
     private void ApplyManual_Click(object sender, RoutedEventArgs e)

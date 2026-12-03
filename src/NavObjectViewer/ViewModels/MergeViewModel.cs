@@ -54,8 +54,19 @@ public partial class MergeViewModel : ObservableObject
     private MergeRun? _run;
     private List<MergeRowViewModel> _rows = [];
 
+    /// <summary>The window's workspace (shared with attached MCP clients).</summary>
+    public Workspace Workspace => _workspace;
+
     public MergeViewModel()
     {
+        _workspace.Dispatch = action =>
+        {
+            if (System.Windows.Application.Current?.Dispatcher is { } d && !d.CheckAccess())
+                d.Invoke(action);
+            else
+                action();
+        };
+        _workspace.ProposalsChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(AfterAiChange);
         Chips =
         [
             new OutcomeChip(MergeOutcome.Conflict, "Conflict", true, RefreshView),
@@ -203,8 +214,7 @@ public partial class MergeViewModel : ObservableObject
             TargetLabel = LabelOf(aIntoB ? SourceRole.B : SourceRole.A);
             OtherLabel = LabelOf(aIntoB ? SourceRole.A : SourceRole.B);
             DirectionLabel = $"{OtherLabel}  →  {TargetLabel}";
-            _chat = null;
-            RefreshAiState();
+            Chat.StartOver();
         }
         catch (Exception ex)
         {

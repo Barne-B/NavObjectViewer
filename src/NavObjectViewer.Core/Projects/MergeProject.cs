@@ -1,7 +1,18 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NavObjectViewer.Core.Customize;
 
 namespace NavObjectViewer.Core.Projects;
+
+/// <summary>What a project is for.</summary>
+public enum ProjectKind
+{
+    /// <summary>Three-way merge of sides A and B over a common base.</summary>
+    Merge,
+
+    /// <summary>Changes to one database (source B) collected as a reviewed change set.</summary>
+    Customize,
+}
 
 /// <summary>Role of a source in a merge: the common base and the two modified versions.</summary>
 public enum SourceRole
@@ -69,14 +80,32 @@ public sealed class ProjectRules
     public string Encoding { get; set; } = "cp850";
 }
 
+/// <summary>
+/// A local development database to import and compile changes in (optional: customer systems
+/// are usually reachable only by remote desktop).
+/// </summary>
 public sealed class FinSqlTarget
 {
     /// <summary>Path to finsql.exe; empty means auto-detect.</summary>
     public string FinSqlPath { get; set; } = string.Empty;
 
+    /// <summary>SQL Server instance, e.g. ".\NAVDEMO".</summary>
     public string Server { get; set; } = string.Empty;
+
     public string Database { get; set; } = string.Empty;
     public bool NtAuthentication { get; set; } = true;
+
+    /// <summary>finsql SynchronizeSchemaChanges: No (default, works without a NAV server), Yes or Force.</summary>
+    public string SynchronizeSchemaChanges { get; set; } = "No";
+
+    /// <summary>NAV server for schema synchronization (only used when SynchronizeSchemaChanges is not No).</summary>
+    public string NavServerName { get; set; } = string.Empty;
+
+    public string NavServerInstance { get; set; } = string.Empty;
+    public int? NavServerManagementPort { get; set; }
+
+    [JsonIgnore]
+    public bool IsConfigured => Server.Trim().Length > 0 && Database.Trim().Length > 0;
 }
 
 /// <summary>A resolved conflict, stored so a rerun (e.g. with the next add-on version) reapplies it.</summary>
@@ -123,6 +152,7 @@ public sealed class MergeProject
 
     public int Format { get; set; } = CurrentFormat;
     public string Name { get; set; } = string.Empty;
+    public ProjectKind Kind { get; set; } = ProjectKind.Merge;
 
     /// <summary>The merge goal in plain words; shown to the user and given to the AI.</summary>
     public string Goal { get; set; } = string.Empty;
@@ -138,6 +168,9 @@ public sealed class MergeProject
 
     /// <summary>Cloud AI is used for this project only when this is switched on.</summary>
     public bool AiEnabled { get; set; }
+
+    /// <summary>Customize projects: changed and new objects of the database, each reviewed before export or compile.</summary>
+    public List<ObjectChange> Changes { get; set; } = [];
 
     /// <summary>The project file this project was loaded from or saved to.</summary>
     [JsonIgnore]

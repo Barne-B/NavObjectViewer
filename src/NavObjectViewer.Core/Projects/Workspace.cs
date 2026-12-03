@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
+using NavObjectViewer.Core.Customize;
 using NavObjectViewer.Core.Model;
 using NavObjectViewer.Core.Models;
 using NavObjectViewer.Core.Services;
@@ -91,7 +93,46 @@ public sealed class Workspace
 {
     private readonly ConcurrentDictionary<string, ExportSource> _sources = new(StringComparer.OrdinalIgnoreCase);
 
+    public Workspace() => Changes = new ChangeSession(this);
+
     public MergeProject? Project { get; private set; }
+
+    /// <summary>The change set of an open customize project.</summary>
+    public ChangeSession Changes { get; }
+
+    /// <summary>
+    /// True when a window of the app owns this workspace: MCP clients attached to the app may read
+    /// and propose, but opening projects, merging and adding exports stay with the user.
+    /// </summary>
+    public bool OwnedByApp { get; set; }
+
+    /// <summary>Runs state changes on the owner's thread (the UI dispatcher in the app); direct by default.</summary>
+    public Action<Action> Dispatch { get; set; } = action => action();
+
+    /// <summary>Run <paramref name="func"/> through <see cref="Dispatch"/> and return its result or rethrow its exception.</summary>
+    public T Invoke<T>(Func<T> func)
+    {
+        T result = default!;
+        ExceptionDispatchInfo? error = null;
+        Dispatch(() =>
+        {
+            try
+            {
+                result = func();
+            }
+            catch (Exception ex)
+            {
+                error = ExceptionDispatchInfo.Capture(ex);
+            }
+        });
+        error?.Throw();
+        return result;
+    }
+
+    /// <summary>Raised when proposals were stored or dropped outside the UI (e.g. by an attached MCP client).</summary>
+    public event Action? ProposalsChanged;
+
+    public void NotifyProposalsChanged() => ProposalsChanged?.Invoke();
 
     /// <summary>The last merge run of the open project (set by the UI or the MCP merge tool).</summary>
     public Merge.MergeRun? LastMerge { get; set; }
@@ -113,6 +154,10 @@ public sealed class Workspace
     public MergeProject OpenProject(string path, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         MergeProject project = MergeProject.Load(path);
+        if (project.Kind == ProjectKind.Customize && project.Source(SourceRole.B) is null)
+            throw new InvalidDataException($"'{path}' is a customize project without a database export.");
+        foreach (string alias in _sources.Keys.Where(a => a is "base" or "a" or "b").ToList())
+            _sources.TryRemove(alias, out _);
         foreach (ProjectSource s in project.Sources)
         {
             ct.ThrowIfCancellationRequested();
@@ -120,6 +165,7 @@ public sealed class Workspace
         }
         Project = project;
         LastMerge = null;
+        Changes.RecheckAll();
         Changed?.Invoke();
         return project;
     }
@@ -148,6 +194,7 @@ public sealed class Workspace
         if (project.FilePath is not null)
             project.Save(project.FilePath);
         LastMerge = null;
+        Changes.RecheckAll();
         Changed?.Invoke();
         return loaded;
     }
